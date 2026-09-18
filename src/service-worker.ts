@@ -5,9 +5,9 @@ declare const self: ServiceWorkerGlobalScope & {
   __WB_MANIFEST: Array<{ url: string; revision: string | null }>;
 };
 const manifest = self.__WB_MANIFEST;
-const prefix = 'fruit-dojo-';
-const cacheName = prefix + manifest.map((entry): string => entry.revision ?? entry.url).join('|');
 const root = new URL('./', self.location.href);
+const prefix = `fruit-dojo-${encodeURIComponent(root.href)}-`;
+const cacheName = prefix + manifest.map((entry): string => entry.revision ?? entry.url).join('|');
 const urls = manifest.map((entry): string => new URL(entry.url, root).href);
 
 /** 安装时完整缓存资源，任何资源失败都不激活残缺的新版本。 */

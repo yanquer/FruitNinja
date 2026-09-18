@@ -104,6 +104,7 @@ test('旧标签页修改设置不覆盖另一页的新战绩', async ({ page, co
   });
   await expect(page.locator('.result-score strong')).toHaveText('10');
   await other.bringToFront(); await other.getByRole('button', { name: '关闭音效' }).click();
+  await expect(other.locator('#app')).toHaveAttribute('aria-busy', 'false');
   await other.reload(); await expect(other.getByRole('button', { name: '开启音效' })).toBeVisible();
   await other.getByRole('button', { name: /我的战绩/ }).click();
   const row = other.getByRole('row').filter({ hasText: '街机模式' });
@@ -161,4 +162,15 @@ test('旧存档迁移且存储失败恢复后保留每一局', async ({ page }):
   const row = page.getByRole('row').filter({ hasText: '街机模式' });
   await expect(row.locator('td').nth(0)).toHaveText('30'); await expect(row.locator('td').last()).toHaveText('6');
   await expect(page.getByRole('dialog')).toContainText('18 枚水果');
+});
+
+test('窄短屏完整展示底部入口且不与开局控件重叠', async ({ page }): Promise<void> => {
+  await page.setViewportSize({ width: 320, height: 568 }); await openGame(page);
+  for (const selector of ['#records', '#help', '#install', '#start']) {
+    const box = await page.locator(selector).boundingBox();
+    expect(box).not.toBeNull(); expect(box!.y + box!.height).toBeLessThanOrEqual(568);
+  }
+  const controls = await page.locator('.menu-controls').boundingBox();
+  const footer = await page.locator('.menu-bottom').boundingBox();
+  expect(controls!.y + controls!.height).toBeLessThanOrEqual(footer!.y);
 });

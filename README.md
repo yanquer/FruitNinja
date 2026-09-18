@@ -60,9 +60,12 @@ npm run test:e2e
 
 ```sh
 node scripts/check-offline.mjs
+node scripts/check-updates.mjs --webkit
 ```
 
-该检查会在隔离 Chrome 会话中加载资源、断开网络、刷新并实际开局/暂停。脚本不会操作个人 Chrome 配置。WebKit 的玩法交互已通过，但当前 Playwright 的离线导航返回 `WebKit encountered an internal error`，所以 Safari 的断网刷新尚未验收；可加 `--webkit` 复现。当前验证覆盖浏览器模拟设备，尚未进行实体 iPhone、Android、Windows 机器的安装验收。
+首个检查会在隔离 Chrome 会话中加载资源、断开网络、刷新并实际开局/暂停。更新检查自行启动隔离服务器，验证更新不打断对局、子目录缓存互不影响、失败更新保留旧版本，以及服务器不可用时仍可刷新和游玩。脚本不会操作个人浏览器配置。
+
+WebKit 的 `setOffline` 导航在当前 Playwright 环境返回 `WebKit encountered an internal error`，可给首个脚本加 `--webkit` 复现；更新检查通过令服务器返回 503 验证缓存回退。当前验证覆盖浏览器模拟设备，尚未进行实体 iPhone、Android、Windows 机器的安装验收。新离线版本下载完成后提示下次打开生效，不主动刷新正在进行的游戏。
 
 ## 结构与扩展
 

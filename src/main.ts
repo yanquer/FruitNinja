@@ -12,6 +12,7 @@ let selectedMode: Mode = 'classic';
 let lastFocus: HTMLElement | null = null;
 let modalKind = '';
 let toastTimer = 0;
+let pendingSaves = 0;
 let installPrompt: InstallPrompt | null = null;
 interface InstallPrompt extends Event { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> }
 const app = document.querySelector<HTMLDivElement>('#app')!;
@@ -240,8 +241,11 @@ function updateBest(): void {
 
 /** 存储失败时提示当前会话仍可继续游玩。 */
 async function persist(change: (latest: SaveData) => void): Promise<void> {
-  if (!await updateSave(save, change)) toast('当前浏览器无法保存记录，本次仍可正常游玩。');
-  updateSound(); updateBest();
+  pendingSaves++; app.setAttribute('aria-busy', 'true');
+  try {
+    if (!await updateSave(save, change)) toast('当前浏览器无法保存记录，本次仍可正常游玩。');
+    updateSound(); updateBest();
+  } finally { pendingSaves--; app.setAttribute('aria-busy', String(pendingSaves > 0)); }
 }
 
 /** 显示短暂且可被读屏读取的反馈。 */
@@ -251,6 +255,8 @@ function toast(message: string): void {
 }
 
 registerSW({
+  /** 保留当前对局，避免自动更新刷新页面导致未结算成绩丢失。 */
+  onNeedReload(): void { toast('新版本已就绪，重新打开游戏后生效。'); },
   onOfflineReady(): void { element('#offline-status').textContent = '离线就绪 · 放心畅玩'; },
   onRegisterError(error: unknown): void { console.warn('[offline] Offline registration failed.', error); },
 });
