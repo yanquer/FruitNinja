@@ -15,11 +15,23 @@ export const JUICE: Record<FruitKind, string> = {
 
 /** 计算滑动线段到水果中心的距离，避免快速挥刀穿过水果却未命中。 */
 export function segmentHitsCircle(from: Point, to: Point, center: Point, radius: number): boolean {
+  return segmentCircleEntry(from, to, center, radius) !== null;
+}
+
+/** 返回刀锋首次进入碰撞圆的线段比例，供同一刀势按实际经过顺序结算。 */
+export function segmentCircleEntry(from: Point, to: Point, center: Point, radius: number): number | null {
   const dx = to.x - from.x;
   const dy = to.y - from.y;
   const length = dx * dx + dy * dy;
-  const t = length === 0 ? 0 : Math.max(0, Math.min(1, ((center.x - from.x) * dx + (center.y - from.y) * dy) / length));
-  return Math.hypot(from.x + t * dx - center.x, from.y + t * dy - center.y) <= radius;
+  const offsetX = from.x - center.x; const offsetY = from.y - center.y;
+  const distance = offsetX * offsetX + offsetY * offsetY - radius * radius;
+  if (distance <= 0) return 0;
+  if (length === 0) return null;
+  const projection = offsetX * dx + offsetY * dy;
+  const discriminant = projection * projection - length * distance;
+  if (discriminant < 0) return null;
+  const entry = (-projection - Math.sqrt(discriminant)) / length;
+  return entry >= 0 && entry <= 1 ? entry : null;
 }
 
 /** 三连斩及以上获得额外奖励，单果始终为十分。 */

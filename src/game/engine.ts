@@ -1,5 +1,5 @@
 // 管理水果抛物线、指针切割、粒子与刀光；物理状态与界面更新通过回调分离。
-import { FRUITS, JUICE, MODES, segmentHitsCircle, type FruitKind, type Mode, type Point } from './rules';
+import { FRUITS, JUICE, MODES, segmentCircleEntry, type FruitKind, type Mode, type Point } from './rules';
 import { fruitSprite, paintLandscape } from './art';
 import { Session, type GameResult } from './session';
 import { GameAudio } from './audio';
@@ -134,10 +134,11 @@ export class GameEngine {
   private cut(from: Point, to: Point, pointer: number): void {
     const stroke = this.strokes.get(pointer)!;
     if (this.clock - stroke.lastHit > 0.22) this.awardCombo(stroke);
-    for (let i = this.fruits.length - 1; i >= 0; i--) {
-      const fruit = this.fruits[i];
-      if (!segmentHitsCircle(from, to, fruit, fruit.radius * 0.88)) continue;
-      this.fruits.splice(i, 1);
+    const hits = this.fruits.map((fruit: Fruit): { fruit: Fruit; entry: number } => ({
+      fruit, entry: segmentCircleEntry(from, to, fruit, fruit.radius * 0.88) ?? Infinity,
+    })).filter((hit): boolean => Number.isFinite(hit.entry)).sort((a, b): number => a.entry - b.entry);
+    for (const { fruit } of hits) {
+      this.fruits.splice(this.fruits.indexOf(fruit), 1);
       if (fruit.kind === 'bomb') {
         if (this.session.mode === 'classic') this.settleStrokes();
         else this.awardCombo(stroke);

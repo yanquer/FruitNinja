@@ -1,9 +1,15 @@
 // 验证高速滑动碰撞、模式处罚、连斩及暂停状态，防止核心玩法回归。
 import { describe, expect, it } from 'vitest';
-import { bombPenalty, comboBonus, segmentHitsCircle } from '../src/game/rules';
+import { bombPenalty, comboBonus, segmentCircleEntry, segmentHitsCircle } from '../src/game/rules';
 import { Session } from '../src/game/session';
 
 describe('轨迹碰撞', (): void => {
+  it('按圆边界首次接触位置排序，支持起点在圆内和反向划动', (): void => {
+    expect(segmentCircleEntry({ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 50, y: 0 }, 20)).toBeCloseTo(0.3);
+    expect(segmentCircleEntry({ x: 100, y: 0 }, { x: 0, y: 0 }, { x: 50, y: 0 }, 20)).toBeCloseTo(0.3);
+    expect(segmentCircleEntry({ x: 50, y: 0 }, { x: 100, y: 0 }, { x: 50, y: 0 }, 20)).toBe(0);
+    expect(segmentCircleEntry({ x: 0, y: 0 }, { x: 30, y: 0 }, { x: 50, y: 0 }, 20)).toBe(1);
+  });
   it('高速划过水果中心也能命中', (): void => {
     expect(segmentHitsCircle({ x: 0, y: 0 }, { x: 1000, y: 0 }, { x: 500, y: 0 }, 20)).toBe(true);
   });

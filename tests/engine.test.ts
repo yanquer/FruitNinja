@@ -97,3 +97,29 @@ describe('连斩跨状态结算', (): void => {
     expect(engine.session.score).toBe(45); expect(engine.session.phase).toBe('paused');
   });
 });
+
+describe('同一线段的命中顺序', (): void => {
+  it.each([false, true])('先水果后炸弹应先得分，数组倒序=%s', (reverse: boolean): void => {
+    engine.start('classic'); probe.fruits = [fruit(1, 100), fruit(2, 200, 'bomb')];
+    if (reverse) probe.fruits.reverse();
+    probe.strokes.set(1, { point: { x: 0, y: 200 }, count: 0, lastHit: 0 });
+    probe.cut({ x: 0, y: 200 }, { x: 300, y: 200 }, 1);
+    expect(engine.session.result()).toMatchObject({ score: 10, sliced: 1 });
+    expect(engine.session.phase).toBe('over');
+  });
+  it.each([false, true])('先炸弹后水果应立即结束，数组倒序=%s', (reverse: boolean): void => {
+    engine.start('classic'); probe.fruits = [fruit(1, 100), fruit(2, 200, 'bomb')];
+    if (reverse) probe.fruits.reverse();
+    probe.strokes.set(1, { point: { x: 300, y: 200 }, count: 0, lastHit: 0 });
+    probe.cut({ x: 300, y: 200 }, { x: 0, y: 200 }, 1);
+    expect(engine.session.result()).toMatchObject({ score: 0, sliced: 0 });
+    expect(engine.session.phase).toBe('over');
+  });
+  it('街机从零分先切水果再触雷，分数回到零', (): void => {
+    engine.start('arcade'); probe.fruits = [fruit(1, 100), fruit(2, 200, 'bomb')];
+    probe.strokes.set(1, { point: { x: 0, y: 200 }, count: 0, lastHit: 0 });
+    probe.cut({ x: 0, y: 200 }, { x: 300, y: 200 }, 1); probe.endStroke(1);
+    expect(engine.session.result()).toMatchObject({ score: 0, sliced: 1 });
+    expect(engine.session.phase).toBe('playing');
+  });
+});
