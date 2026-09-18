@@ -4,7 +4,7 @@ import { registerSW } from 'virtual:pwa-register';
 import { GameEngine } from './game/engine';
 import { MODES, type Mode } from './game/rules';
 import type { Session, GameResult } from './game/session';
-import { readSave, writeSave } from './storage';
+import { readSave, updateSave, type SaveData } from './storage';
 import { icon } from './icons';
 
 const save = readSave();
@@ -61,7 +61,9 @@ app.innerHTML = `
 const canvas = element<HTMLCanvasElement>('#game');
 const dialog = element<HTMLDialogElement>('#dialog');
 export const game = new GameEngine(canvas, save.settings, { update: updateHud, end: showResult, pause: showPause });
-bindEvents(); updateSound(); updateBest();
+app.inert = true;
+// 启动时通过事务读取新存档或迁移旧版 localStorage，完成后才开放操作。
+void persist((): void => {}).finally((): void => { bindEvents(); app.inert = false; });
 
 /** 安全获取本模块已创建的必需元素。 */
 function element<T extends HTMLElement = HTMLElement>(selector: string): T {
@@ -81,7 +83,10 @@ function bindEvents(): void {
   element('#records').addEventListener('click', showRecords);
   element('#help').addEventListener('click', showHelp);
   element('#install').addEventListener('click', (): void => { void installGame(); });
-  element('#sound').addEventListener('click', (): void => { save.settings.sound = !save.settings.sound; persist(); updateSound(); game.audio.unlock(); });
+  element('#sound').addEventListener('click', (): void => {
+    const enabled = !save.settings.sound; save.settings.sound = enabled; updateSound(); game.audio.unlock();
+    void persist((latest: SaveData): void => { latest.settings.sound = enabled; });
+  });
   element('#fullscreen').addEventListener('click', (): void => { void toggleFullscreen(); });
   element('.brand').addEventListener('click', (event: MouseEvent): void => {
     event.preventDefault(); if (game.session.phase === 'playing') { game.pause(); showPause(); }
@@ -163,10 +168,14 @@ function showPause(): void {
 }
 
 /** 保存已完成单局并呈现真实成绩，未完成的游戏不写入局数。 */
-function showResult(result: GameResult): void {
-  const record = save.records[result.mode]; const isBest = result.score > record.score;
-  record.score = Math.max(record.score, result.score); record.combo = Math.max(record.combo, result.combo); record.rounds++;
-  save.totalFruit += result.sliced; persist();
+async function showResult(result: GameResult): Promise<void> {
+  let isBest = false;
+  await persist((latest: SaveData): void => {
+    const record = latest.records[result.mode]; isBest = result.score > record.score;
+    record.score = Math.max(record.score, result.score); record.combo = Math.max(record.combo, result.combo); record.rounds++;
+    latest.totalFruit += result.sliced;
+  });
+  const record = save.records[result.mode];
   openDialog('result', `${dialogHeader(isBest ? '新纪录，漂亮！' : '今日这一刀。')}<p class="dialog-description">${result.reason}</p><div class="result-score"><strong>${result.score}</strong><span>${MODES[result.mode].name} · 本局得分</span></div><div class="result-stats"><div><strong>${result.sliced}</strong><span>切开水果</span></div><div><strong>${result.combo}</strong><span>最高连斩</span></div><div><strong>${record.score}</strong><span>历史最佳</span></div></div><button class="primary-action" id="again">${icon('retry')}再来一局</button><button class="plain-action" id="return">返回道场</button>`);
   element('#again').addEventListener('click', startGame); element('#return').addEventListener('click', backToMenu);
 }
@@ -177,7 +186,8 @@ function showSettings(): void {
   openDialog('settings', `${dialogHeader('你的道场，你做主')}<p class="dialog-description">按喜欢的方式，享受每一刀。</p><div class="settings-list">${settingRow('sound', '游戏音效', '切果与连斩的清脆回响')}${settingRow('particles', '果汁特效', '飞溅粒子；关闭可减轻设备负担')}${settingRow('vibration', '触感反馈', '在支持振动的设备上轻轻回应')}</div><p class="storage-note">设置与战绩仅保存在当前浏览器。</p>`);
   for (const key of ['sound', 'particles', 'vibration'] as const) {
     element<HTMLInputElement>(`#setting-${key}`).addEventListener('change', (event: Event): void => {
-      save.settings[key] = (event.target as HTMLInputElement).checked; persist(); updateSound();
+      const enabled = (event.target as HTMLInputElement).checked; save.settings[key] = enabled; updateSound();
+      void persist((latest: SaveData): void => { latest.settings[key] = enabled; });
     });
   }
 }
@@ -188,7 +198,8 @@ function settingRow(key: keyof typeof save.settings, title: string, description:
 }
 
 /** 展示三种模式的真实本地纪录和空状态。 */
-function showRecords(): void {
+async function showRecords(): Promise<void> {
+  await persist((): void => {});
   const played = Object.values(save.records).some((record): boolean => record.rounds > 0);
   openDialog('records', `${dialogHeader('每一刀，都算数')}<p class="dialog-description">${played ? `你已切开 ${save.totalFruit} 枚水果。继续创造自己的纪录。` : '还没有战绩。第一份纪录，等你出鞘。'}</p><table class="record-table"><thead><tr><th>模式</th><th>最高分</th><th>最高连斩</th><th>局数</th></tr></thead><tbody>${(Object.keys(MODES) as Mode[]).map((mode: Mode): string => `<tr><th>${MODES[mode].name}</th><td>${save.records[mode].score}</td><td>${save.records[mode].combo}</td><td>${save.records[mode].rounds}</td></tr>`).join('')}</tbody></table><p class="storage-note">战绩仅保存在这台设备的当前浏览器中。</p>`);
 }
@@ -228,7 +239,10 @@ function updateBest(): void {
 }
 
 /** 存储失败时提示当前会话仍可继续游玩。 */
-function persist(): void { if (!writeSave(save)) toast('当前浏览器无法保存记录，本次仍可正常游玩。'); }
+async function persist(change: (latest: SaveData) => void): Promise<void> {
+  if (!await updateSave(save, change)) toast('当前浏览器无法保存记录，本次仍可正常游玩。');
+  updateSound(); updateBest();
+}
 
 /** 显示短暂且可被读屏读取的反馈。 */
 function toast(message: string): void {

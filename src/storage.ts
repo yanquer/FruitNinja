@@ -17,11 +17,11 @@ function safeNumber(value: unknown): number {
 }
 
 /** 读取并逐字段验证存档，不信任浏览器存储中的任意对象。 */
-export function readSave(storage?: Pick<Storage, 'getItem'>): SaveData {
+export function readSave(storage?: Pick<Storage, 'getItem'>, memory?: SaveData): SaveData {
   const fallback = defaultSave();
   try {
     const raw: unknown = JSON.parse((storage ?? localStorage).getItem(KEY) ?? 'null');
-    if (!raw || typeof raw !== 'object' || !('version' in raw) || raw.version !== 1) return fallback;
+    if (!raw || typeof raw !== 'object' || !('version' in raw) || raw.version !== 1) return memory ?? fallback;
     const data = raw as Partial<SaveData>;
     for (const key of ['sound', 'particles', 'vibration'] as const) {
       if (typeof data.settings?.[key] === 'boolean') fallback.settings[key] = data.settings[key];
@@ -34,7 +34,7 @@ export function readSave(storage?: Pick<Storage, 'getItem'>): SaveData {
     return fallback;
   } catch (error) {
     console.warn('[storage] Unable to read local save; using defaults.', error);
-    return fallback;
+    return memory ?? fallback;
   }
 }
 
@@ -42,4 +42,72 @@ export function readSave(storage?: Pick<Storage, 'getItem'>): SaveData {
 export function writeSave(data: SaveData, storage?: Pick<Storage, 'setItem'>): boolean {
   try { (storage ?? localStorage).setItem(KEY, JSON.stringify(data)); return true; }
   catch (error) { console.warn('[storage] Unable to persist local save.', error); return false; }
+}
+
+let saveQueue: Promise<void> = Promise.resolve();
+const pendingSaves = new WeakMap<SaveData, { base: SaveData; changed: SaveData }>();
+
+/** 将此前未能写入的增量合并到最新存档，避免恢复存储时丢失本会话成绩。 */
+function mergePending(latest: SaveData, base: SaveData, changed: SaveData): void {
+  for (const key of ['sound', 'particles', 'vibration'] as const) {
+    if (base.settings[key] !== changed.settings[key]) latest.settings[key] = changed.settings[key];
+  }
+  for (const mode of ['classic', 'arcade', 'zen'] as const) {
+    latest.records[mode].score = Math.max(latest.records[mode].score, changed.records[mode].score);
+    latest.records[mode].combo = Math.max(latest.records[mode].combo, changed.records[mode].combo);
+    latest.records[mode].rounds += changed.records[mode].rounds - base.records[mode].rounds;
+  }
+  latest.totalFruit += changed.totalFruit - base.totalFruit;
+}
+
+/** 在浏览器读写事务内读取并更新完整存档，跨标签页由数据库保证原子性。 */
+function transactSave(change: (raw: string | null) => SaveData): Promise<SaveData> {
+  return new Promise((resolve, reject): void => {
+    const request = indexedDB.open('fruit-dojo', 1);
+    request.onupgradeneeded = (): void => { request.result.createObjectStore('saves'); };
+    request.onerror = (): void => reject(request.error);
+    request.onsuccess = (): void => {
+      const database = request.result;
+      const transaction = database.transaction('saves', 'readwrite');
+      const records = transaction.objectStore('saves'); const read = records.get(KEY);
+      let latest: SaveData;
+      read.onsuccess = (): void => {
+        try { latest = change(typeof read.result === 'string' ? read.result : null); records.put(JSON.stringify(latest), KEY); }
+        catch (error) { transaction.abort(); reject(error); }
+      };
+      transaction.oncomplete = (): void => { database.close(); resolve(latest); };
+      transaction.onabort = (): void => { database.close(); reject(transaction.error ?? new Error('Save transaction aborted')); };
+    };
+  });
+}
+
+/** 合并本次变化与未保存的增量，事务失败时保留内存状态供下次恢复。 */
+export function updateSave(current: SaveData, change: (latest: SaveData) => void,
+  storage?: Pick<Storage, 'getItem' | 'setItem'>): Promise<boolean> {
+  const operation = saveQueue.then(async (): Promise<boolean> => {
+    const pending = pendingSaves.get(current); let intended: SaveData | undefined;
+    let base = structuredClone(pending?.base ?? current); let saved = false;
+    /** 基于事务读取的数据应用增量，保留失败恢复所需的原始快照。 */
+    const prepare = (latest: SaveData): SaveData => {
+      base = structuredClone(latest); intended = structuredClone(latest);
+      if (pending) mergePending(intended, pending.base, pending.changed);
+      change(intended); return intended;
+    };
+    try {
+      if (storage) saved = writeSave(prepare(readSave(storage, base)), storage);
+      else {
+        await transactSave((raw: string | null): SaveData => prepare(readSave({ getItem: (): string | null => raw }, base)));
+        saved = true;
+      }
+    } catch (error) {
+      console.warn('[storage] Save transaction failed; retaining the change in memory.', error);
+      if (!intended) prepare(base);
+    }
+    Object.assign(current.settings, intended!.settings); current.records = intended!.records; current.totalFruit = intended!.totalFruit;
+    if (saved) pendingSaves.delete(current);
+    else pendingSaves.set(current, { base, changed: structuredClone(current) });
+    return saved;
+  });
+  saveQueue = operation.then((): void => {}, (): void => {});
+  return operation;
 }

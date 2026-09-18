@@ -93,3 +93,72 @@ test('截止前未抬手的连斩进入结算并持久化完整分数', async ({
   const row = page.getByRole('row').filter({ hasText: '街机模式' });
   await expect(row.locator('td').nth(0)).toHaveText('45'); await expect(row.locator('td').nth(2)).toHaveText('1');
 });
+
+test('旧标签页修改设置不覆盖另一页的新战绩', async ({ page, context }): Promise<void> => {
+  await openGame(page); const other = await context.newPage(); await openGame(other);
+  await page.bringToFront(); await page.getByText('街机模式', { exact: true }).click();
+  await page.getByRole('button', { name: '即刻出鞘' }).click();
+  await page.evaluate(async (): Promise<void> => {
+    const { game } = await import(document.querySelector<HTMLScriptElement>('script[src*="/src/main.ts"]')!.src);
+    game.session.slice(); game.session.tick(60);
+  });
+  await expect(page.locator('.result-score strong')).toHaveText('10');
+  await other.bringToFront(); await other.getByRole('button', { name: '关闭音效' }).click();
+  await other.reload(); await expect(other.getByRole('button', { name: '开启音效' })).toBeVisible();
+  await other.getByRole('button', { name: /我的战绩/ }).click();
+  const row = other.getByRole('row').filter({ hasText: '街机模式' });
+  await expect(row.locator('td').nth(0)).toHaveText('10'); await expect(row.locator('td').nth(2)).toHaveText('1');
+  await other.close();
+});
+
+test('两个标签页并发累计战绩不丢局数和水果', async ({ page, context }): Promise<void> => {
+  await openGame(page); const other = await context.newPage(); await openGame(other);
+  await Promise.all([page, other].map(async (target: Page): Promise<void> => {
+    await target.evaluate(async (): Promise<void> => {
+      const { updateSave, defaultSave } = await import('/src/storage.ts');
+      const current = defaultSave();
+      await Promise.all(Array.from({ length: 10 }, async (): Promise<void> => {
+        await updateSave(current, (latest: ReturnType<typeof defaultSave>): void => {
+          latest.records.zen.rounds++; latest.totalFruit += 3; latest.records.zen.score = 45;
+        });
+      }));
+    });
+  }));
+  await page.reload(); await page.getByRole('button', { name: /我的战绩/ }).click();
+  await expect(page.getByRole('dialog')).toContainText('60 枚水果');
+  const row = page.getByRole('row').filter({ hasText: '禅意模式' });
+  await expect(row.locator('td').nth(0)).toHaveText('45'); await expect(row.locator('td').nth(2)).toHaveText('20');
+  await other.close();
+});
+
+test('旧存档迁移且存储失败恢复后保留每一局', async ({ page }): Promise<void> => {
+  await page.goto('/');
+  await page.evaluate(async (): Promise<void> => {
+    const { defaultSave } = await import('/src/storage.ts'); const legacy = defaultSave();
+    legacy.records.arcade = { score: 30, combo: 2, rounds: 4 }; legacy.totalFruit = 12;
+    localStorage.setItem('fruit-dojo-save-v1', JSON.stringify(legacy));
+    await new Promise<void>((resolve, reject): void => {
+      const request = indexedDB.deleteDatabase('fruit-dojo'); request.onsuccess = (): void => resolve(); request.onerror = (): void => reject(request.error);
+    });
+  });
+  await page.reload(); await page.getByRole('button', { name: /我的战绩/ }).click();
+  await expect(page.getByRole('row').filter({ hasText: '街机模式' }).locator('td').last()).toHaveText('4');
+  await page.getByRole('button', { name: '关闭', exact: true }).click();
+  await page.evaluate(async (): Promise<void> => {
+    const { defaultSave, updateSave } = await import('/src/storage.ts'); const current = defaultSave();
+    const original = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = (): never => { throw new DOMException('Storage full', 'QuotaExceededError'); };
+    try {
+      for (let index = 0; index < 2; index++) {
+        const success = await updateSave(current, (latest: ReturnType<typeof defaultSave>): void => { latest.records.arcade.rounds++; latest.totalFruit += 3; });
+        if (success) throw new Error('A rejected database write must report failure');
+      }
+    } finally { IDBObjectStore.prototype.put = original; }
+    await updateSave(current, (latest: ReturnType<typeof defaultSave>): void => { latest.settings.sound = false; });
+  });
+  await page.reload(); await expect(page.getByRole('button', { name: '开启音效' })).toBeVisible();
+  await page.getByRole('button', { name: /我的战绩/ }).click();
+  const row = page.getByRole('row').filter({ hasText: '街机模式' });
+  await expect(row.locator('td').nth(0)).toHaveText('30'); await expect(row.locator('td').last()).toHaveText('6');
+  await expect(page.getByRole('dialog')).toContainText('18 枚水果');
+});

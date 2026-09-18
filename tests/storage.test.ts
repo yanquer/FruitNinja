@@ -1,8 +1,30 @@
 // 验证本地数据读写、损坏恢复、字段校验以及存储不可用时的降级。
 import { describe, expect, it, vi } from 'vitest';
-import { defaultSave, readSave, writeSave } from '../src/storage';
+import { defaultSave, readSave, updateSave, writeSave, type SaveData } from '../src/storage';
 
 describe('本地存档', (): void => {
+  it('串行合并不同页面的新战绩和设置，保留引擎设置引用', async (): Promise<void> => {
+    let raw: string | null = null; const first = defaultSave(); const stale = defaultSave(); const settings = stale.settings;
+    const storage = { getItem: (): string | null => raw, setItem: (_key: string, value: string): void => { raw = value; } };
+    await updateSave(first, (latest: SaveData): void => { latest.records.arcade = { score: 45, combo: 3, rounds: 1 }; latest.totalFruit = 3; }, storage);
+    await updateSave(stale, (latest: SaveData): void => { latest.settings.sound = false; }, storage);
+    expect(readSave(storage)).toMatchObject({ records: { arcade: { score: 45, combo: 3, rounds: 1 } }, totalFruit: 3, settings: { sound: false } });
+    expect(stale.settings).toBe(settings); expect(settings.sound).toBe(false);
+  });
+  it('连续存储失败保留本会话累积战绩，恢复后再次保存', async (): Promise<void> => {
+    const log = vi.spyOn(console, 'warn').mockImplementation((): void => {});
+    const save = defaultSave(); let raw = JSON.stringify(save); let failed = true;
+    const storage = { getItem: (): string => raw, setItem: (_key: string, value: string): void => {
+      if (failed) throw new Error('QuotaExceededError'); raw = value;
+    } };
+    const addRound = (latest: SaveData): void => { latest.records.zen.rounds++; };
+    try {
+      expect(await updateSave(save, addRound, storage)).toBe(false);
+      expect(await updateSave(save, addRound, storage)).toBe(false); expect(save.records.zen.rounds).toBe(2);
+      failed = false; expect(await updateSave(save, addRound, storage)).toBe(true);
+      expect(readSave(storage).records.zen.rounds).toBe(3);
+    } finally { log.mockRestore(); }
+  });
   it('空存储返回独立的默认值', (): void => {
     const a = readSave({ getItem: (): null => null }); const b = defaultSave();
     a.records.classic.score = 100; expect(b.records.classic.score).toBe(0);
