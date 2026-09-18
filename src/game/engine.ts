@@ -74,7 +74,7 @@ export class GameEngine {
       fruit.x *= this.width / oldWidth; fruit.y *= this.height / oldHeight;
       fruit.vx *= this.width / oldWidth; fruit.vy *= this.height / oldHeight;
     }
-    this.strokes.clear(); this.trails = [];
+    this.settleStrokes(); this.trails = [];
   }
 
   /** 开始新局并清空所有上一局残留效果。 */
@@ -84,7 +84,7 @@ export class GameEngine {
     this.audio.enabled = this.settings.sound; this.audio.unlock(); this.audio.tick(); this.callbacks.update(this.session);
   }
   /** 暂停前完成当前连斩，防止抬手事件丢失。 */
-  pause(): void { for (const id of this.strokes.keys()) this.endStroke(id); this.session.pause(); }
+  pause(): void { this.settleStrokes(); this.session.pause(); }
   /** 恢复时重置帧基准，避免将暂停时长算入物理。 */
   resume(): void { this.session.resume(); this.lastTime = 0; this.audio.unlock(); }
   /** 回到标题场景，不为放弃的游戏保存结算。 */
@@ -117,6 +117,10 @@ export class GameEngine {
     const stroke = this.strokes.get(pointer); if (!stroke) return;
     this.awardCombo(stroke); this.strokes.delete(pointer);
   }
+  /** 在暂停、尺寸变化或结束前统一兑现所有手指已经取得的连斩。 */
+  private settleStrokes(): void {
+    for (const id of this.strokes.keys()) this.endStroke(id);
+  }
   /** 一刀内短间隔命中三枚以上水果时显示奖励。 */
   private awardCombo(stroke: Stroke): void {
     const bonus = this.session.combo(stroke.count);
@@ -135,7 +139,9 @@ export class GameEngine {
       if (!segmentHitsCircle(from, to, fruit, fruit.radius * 0.88)) continue;
       this.fruits.splice(i, 1);
       if (fruit.kind === 'bomb') {
-        this.awardCombo(stroke); this.session.bomb(); this.audio.bomb(); this.flash = 0.28;
+        if (this.session.mode === 'classic') this.settleStrokes();
+        else this.awardCombo(stroke);
+        this.session.bomb(); this.audio.bomb(); this.flash = 0.28;
         this.labels.push({ x: fruit.x, y: fruit.y, text: this.session.mode === 'arcade' ? '炸弹！−10' : '小心炸弹！', life: 1, color: '#ffb79c' });
         this.burst(fruit); this.vibrate(80);
         if (this.session.phase === 'over') break;
@@ -184,8 +190,11 @@ export class GameEngine {
     this.trails = this.trails.filter((trail: Trail): boolean => (trail.life -= delta) > 0);
     if (this.session.phase !== 'playing') return;
     for (const stroke of this.strokes.values()) if (stroke.count && this.clock - stroke.lastHit > 0.22) this.awardCombo(stroke);
+    if (MODES[this.session.mode].seconds && delta >= this.session.remaining) this.settleStrokes();
     this.session.tick(delta);
     if (this.session.phase !== 'playing') return;
+    // 真实时间用于倒计时与连斩窗口，物理单步仍限幅以免卡顿后水果瞬移。
+    delta = Math.min(delta, 0.032);
     this.spawnIn -= delta; if (this.spawnIn <= 0 && this.fruits.length < 20) this.spawn();
     const gravity = this.height * 1.2;
     for (const fruit of this.fruits) {
@@ -193,6 +202,7 @@ export class GameEngine {
       if (fruit.y > this.height + fruit.radius * 3 && fruit.vy > 0) {
         fruit.id = -1;
         if (fruit.kind !== 'bomb') {
+          if (this.session.mode === 'classic' && this.session.misses === 2) this.settleStrokes();
           this.session.miss();
           if (this.session.mode === 'classic') this.labels.push({ x: Math.max(50, Math.min(this.width - 50, fruit.x)), y: this.height - 65, text: '漏果', life: 0.8, color: '#ffad98' });
         }
@@ -267,9 +277,9 @@ export class GameEngine {
     if (this.flash && !this.reducedMotion) { ctx.fillStyle = `rgba(230,105,69,${this.flash * 0.8})`; ctx.fillRect(0, 0, this.width, this.height); }
   }
 
-  /** 将物理步长限制为 32 毫秒，页面不可见时停止重绘。 */
+  /** 保留帧间真实时间用于规则计时，页面不可见时停止重绘。 */
   private frame(time: number): void {
-    const delta = this.lastTime ? Math.min((time - this.lastTime) / 1000, 0.032) : 0;
+    const delta = this.lastTime ? Math.max(0, (time - this.lastTime) / 1000) : 0;
     this.lastTime = time;
     if (!document.hidden) {
       this.update(delta); this.render(); this.updateIn -= delta;

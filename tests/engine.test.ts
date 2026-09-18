@@ -1,0 +1,99 @@
+// 使用可控帧时钟与输入夹具验证真实引擎的计时、连斩结算及生命周期边界。
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { GameEngine, type EngineCallbacks } from '../src/game/engine';
+import { defaultSave } from '../src/storage';
+import type { FruitKind, Point } from '../src/game/rules';
+
+vi.mock('../src/game/art', (): object => ({ paintLandscape: vi.fn(), fruitSprite: vi.fn() }));
+interface Fruit extends Point { id: number; kind: FruitKind; vx: number; vy: number; radius: number; rotation: number; spin: number }
+interface EngineProbe {
+  fruits: Fruit[];
+  strokes: Map<number, { point: Point; count: number; lastHit: number }>;
+  clock: number;
+  lastTime: number;
+  update: (delta: number) => void;
+  frame: (time: number) => void;
+  resize: () => void;
+  cut: (from: Point, to: Point, pointer: number) => void;
+  endStroke: (pointer: number) => void;
+}
+let engine: GameEngine;
+let probe: EngineProbe;
+let callbacks: EngineCallbacks;
+
+/** 创建固定位置的水果或炸弹，消除随机抛物线对规则断言的干扰。 */
+function fruit(id: number, x: number, kind: FruitKind = 'apple', y = 200): Fruit {
+  return { id, x, y, kind, vx: 0, vy: 0, radius: 20, rotation: 0, spin: 0 };
+}
+
+/** 用真实碰撞流程切开三枚水果，保留尚未抬手的刀势。 */
+function pendingCombo(pointer = 1): void {
+  probe.fruits = [fruit(1, 100), fruit(2, 160), fruit(3, 220)];
+  probe.strokes.set(pointer, { point: { x: 50, y: 200 }, count: 0, lastHit: probe.clock });
+  probe.cut({ x: 50, y: 200 }, { x: 260, y: 200 }, pointer);
+  expect(engine.session.score).toBe(30);
+}
+
+beforeEach((): void => {
+  const canvas = Object.assign(new EventTarget(), {
+    getContext: (): object => new Proxy({}, { get: (): (() => void) => vi.fn() }),
+    getBoundingClientRect: (): object => ({ width: 800, height: 600, left: 0, top: 0 }),
+  });
+  vi.stubGlobal('document', Object.assign(new EventTarget(), { hidden: false, createElement: (): object => canvas }));
+  vi.stubGlobal('window', new EventTarget());
+  vi.stubGlobal('matchMedia', (): object => ({ matches: false }));
+  vi.stubGlobal('devicePixelRatio', 1);
+  vi.stubGlobal('ResizeObserver', class {
+    /** 测试通过探针显式触发尺寸变化。 */
+    observe(): void {}
+    /** 无实际观察器资源需要清理。 */
+    disconnect(): void {}
+  });
+  vi.stubGlobal('requestAnimationFrame', vi.fn());
+  vi.stubGlobal('cancelAnimationFrame', vi.fn());
+  callbacks = { update: vi.fn(), end: vi.fn(), pause: vi.fn() };
+  engine = new GameEngine(canvas as unknown as HTMLCanvasElement, { ...defaultSave().settings, sound: false, vibration: false }, callbacks);
+  probe = engine as unknown as EngineProbe;
+});
+afterEach((): void => { engine.destroy(); vi.unstubAllGlobals(); });
+
+describe('引擎真实时间', (): void => {
+  it.each([20, 30, 60])('%i FPS 下街机仍在实际六十秒结束', (fps: number): void => {
+    engine.start('arcade'); probe.lastTime = 1000;
+    for (let i = 1; i <= fps * 60 + 1; i++) probe.frame(1000 + i * 1000 / fps);
+    expect(engine.session.phase).toBe('over');
+    expect(callbacks.end).toHaveBeenCalledTimes(1);
+  });
+  it('暂停后的长间隔不计入游戏时长', (): void => {
+    engine.start('zen'); probe.update(5); engine.pause(); probe.update(300);
+    expect(engine.session.elapsed).toBe(5); engine.resume(); probe.update(1);
+    expect(engine.session.elapsed).toBe(6);
+  });
+});
+
+describe('连斩跨状态结算', (): void => {
+  it('倒计时结束前已命中的三枚水果仍获得十五分奖励', (): void => {
+    engine.start('arcade'); engine.session.tick(59.99); pendingCombo(); probe.update(0.02);
+    expect(engine.session.result()).toMatchObject({ score: 45, sliced: 3, combo: 3 });
+    probe.endStroke(1); expect(engine.session.score).toBe(45);
+  });
+  it('第三次漏果结算前保留已取得的连斩', (): void => {
+    engine.start('classic'); engine.session.miss(); engine.session.miss(); pendingCombo();
+    probe.fruits = [{ ...fruit(4, 300, 'orange', 700), vy: 100 }]; probe.update(0.01);
+    expect(engine.session.phase).toBe('over'); expect(engine.session.score).toBe(45);
+  });
+  it('另一根手指触雷结束时也结算已命中的连斩', (): void => {
+    engine.start('classic'); pendingCombo(); probe.fruits = [fruit(4, 400, 'bomb')];
+    probe.strokes.set(2, { point: { x: 400, y: 200 }, count: 0, lastHit: probe.clock });
+    probe.cut({ x: 400, y: 200 }, { x: 400, y: 200 }, 2);
+    expect(engine.session.phase).toBe('over'); expect(engine.session.score).toBe(45);
+  });
+  it('屏幕旋转结算当前刀势，后续抬手不重复加分', (): void => {
+    engine.start('zen'); pendingCombo(); probe.resize(); probe.endStroke(1);
+    expect(engine.session.score).toBe(45); expect(engine.session.bestCombo).toBe(3);
+  });
+  it('暂停、取消与重复抬手只结算一次', (): void => {
+    engine.start('zen'); pendingCombo(); engine.pause(); probe.endStroke(1); engine.pause();
+    expect(engine.session.score).toBe(45); expect(engine.session.phase).toBe('paused');
+  });
+});

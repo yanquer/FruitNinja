@@ -73,3 +73,23 @@ test('玩法、安装说明与窄屏横屏保留操作入口', async ({ page }):
   await expect(page.getByRole('button', { name: '即刻出鞘' })).toBeInViewport();
   expect(await page.evaluate((): boolean => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
+
+test('截止前未抬手的连斩进入结算并持久化完整分数', async ({ page }): Promise<void> => {
+  await openGame(page); await page.getByText('街机模式', { exact: true }).click();
+  await page.getByRole('button', { name: '即刻出鞘' }).click();
+  await page.evaluate(async (): Promise<void> => {
+    const { game } = await import(document.querySelector<HTMLScriptElement>('script[src*="/src/main.ts"]')!.src);
+    cancelAnimationFrame(game.frameId); game.session.elapsed = 59.99;
+    game.fruits = [100, 180, 260].map((x: number, id: number): object => ({ id, x, y: 250, kind: 'orange', radius: 20, vx: 0, vy: 0, spin: 0, rotation: 0 }));
+  });
+  await page.mouse.move(50, 250); await page.mouse.down(); await page.mouse.move(300, 250);
+  await page.evaluate(async (): Promise<void> => {
+    const { game } = await import(document.querySelector<HTMLScriptElement>('script[src*="/src/main.ts"]')!.src);
+    game.lastTime = performance.now(); game.frame(game.lastTime + 20);
+  });
+  await expect(page.locator('.result-score strong')).toHaveText('45');
+  await expect(page.locator('.result-stats strong').nth(1)).toHaveText('3'); await page.mouse.up();
+  await page.reload(); await page.getByRole('button', { name: /我的战绩/ }).click();
+  const row = page.getByRole('row').filter({ hasText: '街机模式' });
+  await expect(row.locator('td').nth(0)).toHaveText('45'); await expect(row.locator('td').nth(2)).toHaveText('1');
+});
