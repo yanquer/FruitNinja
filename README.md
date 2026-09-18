@@ -38,6 +38,8 @@ npm run preview
 
 设置支持音效、果汁粒子和振动开关。音频在用户操作后启动，振动依赖浏览器和设备支持；不支持时静默降级。
 
+设置新增“美术版本”：现有画面为默认的**基础版**，旧存档自动沿用基础版。**高级版**使用在 Chrome 的 ChatGPT 中生成的竹林背景、水果和果肉切面；选择后自动加载并保存偏好，下次打开仍沿用所选版本。加载失败会保留基础版并提示重试。美术切换不改变计分、碰撞或战绩。
+
 ## 安装
 
 - Android、Windows、macOS：在支持 PWA 的 Chrome / Edge 菜单选择安装应用。
@@ -75,6 +77,7 @@ WebKit 的 `setOffline` 导航在当前 Playwright 环境返回 `WebKit encounte
 | [src/game/rules.ts](src/game/rules.ts) | 连续线段碰撞、连斩与模式配置 |
 | [src/game/engine.ts](src/game/engine.ts) | 指针输入、物理、粒子、刀光与帧循环 |
 | [src/game/art.ts](src/game/art.ts) | 原创水果/切面缓存与竹林场景绘制 |
+| [src/game/advanced-art.ts](src/game/advanced-art.ts) | 高级素材整套加载、限时解码、图集缓存与背景绘制 |
 | [src/game/audio.ts](src/game/audio.ts) | 原创 Web Audio 合成音效 |
 | [src/main.ts](src/main.ts) | 菜单、设置、结算、安装与 HUD |
 | [src/storage.ts](src/storage.ts) | 存档校验和存储异常降级 |
@@ -85,7 +88,16 @@ WebKit 的 `setOffline` 导航在当前 Playwright 环境返回 `WebKit encounte
 
 ## 素材来源
 
-水果、果肉、竹林、图标与音效均由本项目代码原创绘制/合成，没有提取商业游戏素材。当前版本**未使用 AI 生图产物**：内置生图不可用，Chrome 生图自动化未成功，因此采用可维护的程序化美术。
+基础版水果、果肉、竹林、图标与音效均由本项目代码原创绘制/合成，没有提取商业游戏素材。高级版背景与水果图集由 **Chrome 中的 ChatGPT 生图**生成，已下载、裁切并随包分发。没有使用 API 生图或从现有商业游戏提取素材。
+
+高级素材：
+
+- [月下竹林背景](public/assets/advanced/landscape.webp)：1536 × 1024，约 194 KiB；等比覆盖屏幕，边缘压暗以保持控件清晰。[来源与完整生成提示词](public/assets/advanced/landscape.webp.json)。
+- [透明水果图集](public/assets/advanced/fruits.webp)：768 × 1024，约 605 KiB；保留透明通道，按真实果实轮廓裁切、对齐中心与视觉尺寸。[来源与完整生成提示词](public/assets/advanced/fruits.webp.json)。
+
+图集为三列四行，每格 256 × 256；前两行依次为完整西瓜、橙子、猕猴桃、苹果、李子、炸弹，后两行为相同顺序的完整切面（炸弹保持完整）。游戏复用现有裁切动画分离果肉两半，基础版与高级版共用碰撞、计分与输入处理。
+
+素材统一纳入离线包，首次显示“离线就绪”后可断网切换及刷新恢复；浏览器运行时不调用生图服务。加载或解码超过 15 秒、任意一张失败都会保留基础版并允许重试；只有两张均就绪才启用高级画面。每张文件均低于现有离线缓存的 5 MiB 限制，端到端测试直接使用正式素材，覆盖两个版本的切果流程。
 
 标题字体为 Ma Shan Zheng，来自 Google Fonts，以 SIL Open Font License 分发，已自托管字符子集。许可证见 [public/assets/FONT-LICENSE.txt](public/assets/FONT-LICENSE.txt)。正文使用系统中文字体。
 

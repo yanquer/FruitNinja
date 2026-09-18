@@ -1,5 +1,7 @@
 // 原创程序化游戏美术：预渲染水果、果肉切面与竹林场景，降低逐帧开销。
 import type { FruitKind } from './rules';
+import type { ArtStyle } from '../storage';
+import { advancedSprite, paintAdvancedLandscape } from './advanced-art';
 type Context = CanvasRenderingContext2D;
 const sprites = new Map<string, HTMLCanvasElement>();
 const TAU = Math.PI * 2;
@@ -105,7 +107,9 @@ function cutFruit(ctx: Context, kind: FruitKind): void {
 }
 
 /** 按类型与切面缓存画布，每种素材仅创建一次。 */
-export function fruitSprite(kind: FruitKind, cut = false): HTMLCanvasElement {
+export function fruitSprite(kind: FruitKind, cut = false, style: ArtStyle = 'basic'): HTMLCanvasElement {
+  const advanced = style === 'advanced' ? advancedSprite(kind, cut) : undefined;
+  if (advanced) return advanced;
   const key = `${kind}-${cut}`; const cached = sprites.get(key); if (cached) return cached;
   const canvas = document.createElement('canvas'); canvas.width = 256; canvas.height = 256;
   const ctx = canvas.getContext('2d')!; ctx.translate(128, 132); ctx.scale(1.13, 1.13);
@@ -114,7 +118,8 @@ export function fruitSprite(kind: FruitKind, cut = false): HTMLCanvasElement {
 }
 
 /** 用原生画布绘制分层竹林，仅在尺寸变化时重绘背景。 */
-export function paintLandscape(canvas: HTMLCanvasElement, width: number, height: number): void {
+export function paintLandscape(canvas: HTMLCanvasElement, width: number, height: number, style: ArtStyle = 'basic'): void {
+  if (style === 'advanced' && paintAdvancedLandscape(canvas, width, height)) return;
   canvas.width = width; canvas.height = height; const ctx = canvas.getContext('2d')!;
   const wash = ctx.createLinearGradient(0, 0, 0, height);
   wash.addColorStop(0, '#153b38'); wash.addColorStop(0.6, '#1b4540'); wash.addColorStop(1, '#0a2424');

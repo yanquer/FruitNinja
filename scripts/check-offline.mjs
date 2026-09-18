@@ -20,10 +20,17 @@ for (const [name, launcher, options] of targets) {
     });
     assert(cached.some(url => url.includes('title-font.ttf')), '中文字体必须离线缓存');
     assert(cached.some(url => url.includes('icon-512.png')), '安装图标必须离线缓存');
+    assert(cached.some(url => url.includes('advanced/landscape.webp')), '高级背景必须离线缓存');
+    assert(cached.some(url => url.includes('advanced/fruits.webp')), '高级水果图集必须离线缓存');
     await context.setOffline(true); await page.reload();
-    await page.getByRole('heading', { name: '果切道场' }).waitFor(); await page.getByRole('button', { name: '即刻出鞘' }).click();
+    await page.getByRole('heading', { name: '果切道场' }).waitFor();
+    await page.getByRole('button', { name: '游戏设置' }).click();
+    await page.getByRole('radio', { name: /高级版/ }).check();
+    await page.locator('#app[data-art="advanced"][aria-busy="false"]').waitFor();
+    await page.reload(); await page.locator('#app[data-art="advanced"]').waitFor();
+    await page.getByRole('button', { name: '即刻出鞘' }).click();
     await page.getByRole('button', { name: '暂停游戏' }).click(); await page.getByRole('button', { name: '继续游戏' }).waitFor();
     assert.deepEqual(errors, []);
-    console.log(`${name}: offline reload, assets, manifest and play/pause passed; ${cached.length} cached resources`);
+    console.log(`${name}: offline reload, advanced art switch/restore, assets, manifest and play/pause passed; ${cached.length} cached resources`);
   } finally { await browser.close(); }
 }

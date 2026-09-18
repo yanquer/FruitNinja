@@ -1,13 +1,14 @@
 // 管理经过校验的本地成绩与设置，在隐私模式或存储损坏时安全降级。
 import type { Mode } from './game/rules';
-export interface Settings { sound: boolean; particles: boolean; vibration: boolean }
+export type ArtStyle = 'basic' | 'advanced';
+export interface Settings { sound: boolean; particles: boolean; vibration: boolean; art: ArtStyle }
 export interface RecordEntry { score: number; combo: number; rounds: number }
 export interface SaveData { version: 1; settings: Settings; records: Record<Mode, RecordEntry>; totalFruit: number }
 const KEY = 'fruit-dojo-save-v1';
 
 /** 创建独立的默认存档，避免共享可变对象污染下一次读取。 */
 export function defaultSave(): SaveData {
-  return { version: 1, settings: { sound: true, particles: true, vibration: true },
+  return { version: 1, settings: { sound: true, particles: true, vibration: true, art: 'basic' },
     records: { classic: { score: 0, combo: 0, rounds: 0 }, arcade: { score: 0, combo: 0, rounds: 0 }, zen: { score: 0, combo: 0, rounds: 0 } }, totalFruit: 0 };
 }
 
@@ -26,6 +27,7 @@ export function readSave(storage?: Pick<Storage, 'getItem'>, memory?: SaveData):
     for (const key of ['sound', 'particles', 'vibration'] as const) {
       if (typeof data.settings?.[key] === 'boolean') fallback.settings[key] = data.settings[key];
     }
+    if (data.settings?.art === 'advanced') fallback.settings.art = 'advanced';
     for (const mode of ['classic', 'arcade', 'zen'] as const) {
       const record = data.records?.[mode];
       if (record) fallback.records[mode] = { score: safeNumber(record.score), combo: safeNumber(record.combo), rounds: safeNumber(record.rounds) };
@@ -49,6 +51,7 @@ const pendingSaves = new WeakMap<SaveData, { base: SaveData; changed: SaveData }
 
 /** 将此前未能写入的增量合并到最新存档，避免恢复存储时丢失本会话成绩。 */
 function mergePending(latest: SaveData, base: SaveData, changed: SaveData): void {
+  if (base.settings.art !== changed.settings.art) latest.settings.art = changed.settings.art;
   for (const key of ['sound', 'particles', 'vibration'] as const) {
     if (base.settings[key] !== changed.settings[key]) latest.settings[key] = changed.settings[key];
   }

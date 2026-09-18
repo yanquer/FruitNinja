@@ -680,6 +680,40 @@ dialog::backdrop {
   font-size: 11px;
   color: var(--muted);
 }
+/* 美术版本使用原生单选组，沿用设置分隔与焦点样式。 */
+.art-settings {
+  min-width: 0;
+  margin: 24px 0 0;
+  padding: 0 0 16px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+}
+.art-settings legend {
+  padding: 0;
+  font-size: 14px;
+}
+.art-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+.art-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  cursor: pointer;
+}
+.art-option:has(input:checked) { border-color: var(--accent); }
+.art-option input { accent-color: var(--accent); margin: 3px 0 0; flex-shrink: 0; }
+.art-option input:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+.art-option strong { display: block; font-size: 13px; font-weight: 500; }
+.art-option small, .art-status { color: var(--muted); font-size: 11px; line-height: 1.7; }
+.art-option small { display: block; margin-top: 6px; }
+.art-status { margin: 12px 0 0; }
 .setting-row {
   display: flex;
   align-items: center;

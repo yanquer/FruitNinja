@@ -3,8 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GameEngine, type EngineCallbacks } from '../src/game/engine';
 import { defaultSave } from '../src/storage';
 import type { FruitKind, Point } from '../src/game/rules';
+import { loadAdvancedArt } from '../src/game/advanced-art';
+import { paintLandscape } from '../src/game/art';
 
 vi.mock('../src/game/art', (): object => ({ paintLandscape: vi.fn(), fruitSprite: vi.fn() }));
+vi.mock('../src/game/advanced-art', (): object => ({ loadAdvancedArt: vi.fn() }));
 interface Fruit extends Point { id: number; kind: FruitKind; vx: number; vy: number; radius: number; rotation: number; spin: number }
 interface EngineProbe {
   fruits: Fruit[];
@@ -121,5 +124,38 @@ describe('同一线段的命中顺序', (): void => {
     probe.cut({ x: 0, y: 200 }, { x: 300, y: 200 }, 1); probe.endStroke(1);
     expect(engine.session.result()).toMatchObject({ score: 0, sliced: 1 });
     expect(engine.session.phase).toBe('playing');
+  });
+});
+
+describe('美术切换不影响对局', (): void => {
+  it('成功切换和尺寸变化使用高级背景，保留水果与未结算刀势', async (): Promise<void> => {
+    vi.mocked(loadAdvancedArt).mockResolvedValueOnce();
+    engine.start('zen'); pendingCombo();
+    const fruits = probe.fruits; const score = engine.session.score;
+    expect(await engine.setArtStyle('advanced')).toBe(true);
+    expect(vi.mocked(paintLandscape).mock.lastCall?.[3]).toBe('advanced');
+    expect(probe.fruits).toBe(fruits); expect(engine.session.score).toBe(score);
+    probe.resize(); expect(vi.mocked(paintLandscape).mock.lastCall?.[3]).toBe('advanced');
+  });
+  it('加载失败保留基础画面，下一次允许重试', async (): Promise<void> => {
+    vi.mocked(loadAdvancedArt).mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce();
+    expect(await engine.setArtStyle('advanced')).toBe(false);
+    probe.resize(); expect(vi.mocked(paintLandscape).mock.lastCall?.[3]).toBe('basic');
+    expect(await engine.setArtStyle('advanced')).toBe(true);
+  });
+  it('加载期间选回基础版，迟到的高级请求不覆盖新选择', async (): Promise<void> => {
+    let complete!: () => void;
+    vi.mocked(loadAdvancedArt).mockReturnValueOnce(new Promise<void>((resolve): void => { complete = resolve; }));
+    const pending = engine.setArtStyle('advanced');
+    expect(await engine.setArtStyle('basic')).toBe(true); complete();
+    expect(await pending).toBe(false);
+    expect(vi.mocked(paintLandscape).mock.lastCall?.[3]).toBe('basic');
+  });
+  it('销毁引擎后忽略仍在加载的美术请求', async (): Promise<void> => {
+    let complete!: () => void;
+    vi.mocked(loadAdvancedArt).mockReturnValueOnce(new Promise<void>((resolve): void => { complete = resolve; }));
+    const pending = engine.setArtStyle('advanced'); engine.destroy();
+    const calls = vi.mocked(paintLandscape).mock.calls.length; complete();
+    expect(await pending).toBe(false); expect(vi.mocked(paintLandscape).mock.calls.length).toBe(calls);
   });
 });

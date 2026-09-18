@@ -3,7 +3,8 @@ import { FRUITS, JUICE, MODES, segmentCircleEntry, type FruitKind, type Mode, ty
 import { fruitSprite, paintLandscape } from './art';
 import { Session, type GameResult } from './session';
 import { GameAudio } from './audio';
-import type { Settings } from '../storage';
+import type { ArtStyle, Settings } from '../storage';
+import { loadAdvancedArt } from './advanced-art';
 interface Fruit extends Point { id: number; kind: FruitKind; vx: number; vy: number; radius: number; rotation: number; spin: number }
 interface Particle extends Point { vx: number; vy: number; life: number; maxLife: number; radius: number; color: string }
 interface Half extends Fruit { side: number; life: number }
@@ -36,6 +37,8 @@ export class GameEngine {
   private updateIn = 0;
   private flash = 0;
   private didEnd = false;
+  private artStyle: ArtStyle = 'basic';
+  private artRequest = 0;
   private reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   settings: Settings;
 
@@ -69,7 +72,7 @@ export class GameEngine {
     const dpr = Math.min(devicePixelRatio || 1, 2);
     this.canvas.width = Math.round(this.width * dpr); this.canvas.height = Math.round(this.height * dpr);
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    paintLandscape(this.backdrop, Math.round(this.width), Math.round(this.height));
+    paintLandscape(this.backdrop, Math.round(this.width), Math.round(this.height), this.artStyle);
     for (const fruit of [...this.fruits, ...this.halves]) {
       fruit.x *= this.width / oldWidth; fruit.y *= this.height / oldHeight;
       fruit.vx *= this.width / oldWidth; fruit.vy *= this.height / oldHeight;
@@ -90,7 +93,18 @@ export class GameEngine {
   /** 回到标题场景，不为放弃的游戏保存结算。 */
   menu(): void { this.session.phase = 'menu'; this.strokes.clear(); this.fruits = []; this.trails = []; this.labels = []; }
   /** 释放本实例的画布观察、输入事件与动画循环。 */
-  destroy(): void { cancelAnimationFrame(this.frameId); this.abort.abort(); this.observer.disconnect(); }
+  destroy(): void { this.artRequest++; cancelAnimationFrame(this.frameId); this.abort.abort(); this.observer.disconnect(); }
+
+  /** 完整加载后原子切换美术；忽略过期请求，不触碰对局或碰撞状态。 */
+  async setArtStyle(style: ArtStyle): Promise<boolean> {
+    const request = ++this.artRequest;
+    try { if (style === 'advanced') await loadAdvancedArt(); }
+    catch { return false; }
+    if (request !== this.artRequest) return false;
+    this.artStyle = style;
+    paintLandscape(this.backdrop, Math.round(this.width), Math.round(this.height), style);
+    return true;
+  }
 
   /** 将指针事件映射到 CSS 像素坐标，兼容页面缩放与安全区。 */
   private point(event: PointerEvent): Point {
@@ -227,7 +241,7 @@ export class GameEngine {
     const ctx = this.ctx; const size = fruit.radius * 2.8;
     ctx.save(); ctx.translate(fruit.x, fruit.y); ctx.rotate(fruit.rotation); ctx.globalAlpha = opacity;
     if (side) { ctx.beginPath(); ctx.rect(side < 0 ? -size : 0, -size, size, size * 2); ctx.clip(); }
-    ctx.drawImage(fruitSprite(fruit.kind, cut), -size / 2, -size / 2, size, size); ctx.restore();
+    ctx.drawImage(fruitSprite(fruit.kind, cut, this.artStyle), -size / 2, -size / 2, size, size); ctx.restore();
   }
 
   /** 绘制标题界面的原创水果构图，减少动态偏好下保持静止。 */

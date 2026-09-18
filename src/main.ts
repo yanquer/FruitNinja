@@ -4,7 +4,7 @@ import { registerSW } from 'virtual:pwa-register';
 import { GameEngine } from './game/engine';
 import { MODES, type Mode } from './game/rules';
 import type { Session, GameResult } from './game/session';
-import { readSave, updateSave, type SaveData } from './storage';
+import { readSave, updateSave, type ArtStyle, type SaveData } from './storage';
 import { icon } from './icons';
 
 const save = readSave();
@@ -13,6 +13,9 @@ let lastFocus: HTMLElement | null = null;
 let modalKind = '';
 let toastTimer = 0;
 let pendingSaves = 0;
+let requestedArt: ArtStyle = 'basic';
+let artRequest = 0;
+let artStatus = '切换后立即生效，不影响玩法与战绩。';
 let installPrompt: InstallPrompt | null = null;
 interface InstallPrompt extends Event { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> }
 const app = document.querySelector<HTMLDivElement>('#app')!;
@@ -181,10 +184,16 @@ async function showResult(result: GameResult): Promise<void> {
   element('#again').addEventListener('click', startGame); element('#return').addEventListener('click', backToMenu);
 }
 
-/** 展示可持久化的音效、粒子与振动设置。 */
+/** 展示可持久化的美术版本、音效、粒子与振动设置。 */
 function showSettings(): void {
   if (game.session.phase === 'playing') game.pause();
-  openDialog('settings', `${dialogHeader('你的道场，你做主')}<p class="dialog-description">按喜欢的方式，享受每一刀。</p><div class="settings-list">${settingRow('sound', '游戏音效', '切果与连斩的清脆回响')}${settingRow('particles', '果汁特效', '飞溅粒子；关闭可减轻设备负担')}${settingRow('vibration', '触感反馈', '在支持振动的设备上轻轻回应')}</div><p class="storage-note">设置与战绩仅保存在当前浏览器。</p>`);
+  openDialog('settings', `${dialogHeader('你的道场，你做主')}<p class="dialog-description">按喜欢的方式，享受每一刀。</p>${artOptions()}<div class="settings-list">${settingRow('sound', '游戏音效', '切果与连斩的清脆回响')}${settingRow('particles', '果汁特效', '飞溅粒子；关闭可减轻设备负担')}${settingRow('vibration', '触感反馈', '在支持振动的设备上轻轻回应')}</div><p class="storage-note">设置与战绩仅保存在当前浏览器。</p>`);
+  document.querySelectorAll<HTMLInputElement>('input[name="art-style"]').forEach((input: HTMLInputElement): void => {
+    input.addEventListener('change', (): void => {
+      const style: ArtStyle = input.value === 'advanced' ? 'advanced' : 'basic';
+      void persist((latest: SaveData): void => { latest.settings.art = style; });
+    });
+  });
   for (const key of ['sound', 'particles', 'vibration'] as const) {
     element<HTMLInputElement>(`#setting-${key}`).addEventListener('change', (event: Event): void => {
       const enabled = (event.target as HTMLInputElement).checked; save.settings[key] = enabled; updateSound();
@@ -193,8 +202,44 @@ function showSettings(): void {
   }
 }
 
+/** 使用原生单选组区分两个美术版本，并保留当前选中项。 */
+function artOptions(): string {
+  const advanced = save.settings.art === 'advanced';
+  return `<fieldset class="art-settings"><legend>美术版本</legend><div class="art-options"><label class="art-option"><input type="radio" name="art-style" value="basic" ${advanced ? '' : 'checked'}><span><strong>基础版</strong><small>原版竹林 · 轻量绘制</small></span></label><label class="art-option"><input type="radio" name="art-style" value="advanced" ${advanced ? 'checked' : ''}><span><strong>高级版</strong><small>细腻鲜果 · 月下竹林</small></span></label></div><p id="art-status" class="art-status" role="status">${artStatus}</p></fieldset>`;
+}
+
+/** 同步美术与加载反馈，快速切换时忽略旧请求，失败后恢复基础版并允许重试。 */
+async function syncArt(): Promise<void> {
+  const style = save.settings.art;
+  if (requestedArt === style) return;
+  requestedArt = style; const request = ++artRequest;
+  artStatus = style === 'advanced' ? '正在加载高级美术，当前画面可继续使用…' : '已使用基础版美术。';
+  updateArtStatus();
+  const ready = await game.setArtStyle(style);
+  if (request !== artRequest) return;
+  if (ready) {
+    app.dataset.art = style;
+    artStatus = style === 'advanced' ? '已使用高级版美术。' : '已使用基础版美术。';
+  } else {
+    requestedArt = 'basic'; save.settings.art = 'basic'; await game.setArtStyle('basic');
+    app.dataset.art = 'basic'; artStatus = '高级美术加载失败，已保留基础版。可再次选择高级版重试。';
+    toast(artStatus);
+    void persist((latest: SaveData): void => { latest.settings.art = 'basic'; });
+  }
+  updateArtStatus();
+}
+
+/** 更新仍然打开的设置反馈，不重建浮层或打断键盘焦点。 */
+function updateArtStatus(): void {
+  const status = document.querySelector<HTMLParagraphElement>('#art-status');
+  if (status) status.textContent = artStatus;
+  document.querySelectorAll<HTMLInputElement>('input[name="art-style"]').forEach((input: HTMLInputElement): void => {
+    input.checked = input.value === requestedArt;
+  });
+}
+
 /** 使用原生复选框呈现设置开关，确保键盘可达。 */
-function settingRow(key: keyof typeof save.settings, title: string, description: string): string {
+function settingRow(key: 'sound' | 'particles' | 'vibration', title: string, description: string): string {
   return `<label class="setting-row"><span><strong>${title}</strong><small>${description}</small></span><input type="checkbox" id="setting-${key}" ${save.settings[key] ? 'checked' : ''}><span class="switch" aria-hidden="true"></span></label>`;
 }
 
@@ -244,7 +289,7 @@ async function persist(change: (latest: SaveData) => void): Promise<void> {
   pendingSaves++; app.setAttribute('aria-busy', 'true');
   try {
     if (!await updateSave(save, change)) toast('当前浏览器无法保存记录，本次仍可正常游玩。');
-    updateSound(); updateBest();
+    updateSound(); updateBest(); void syncArt();
   } finally { pendingSaves--; app.setAttribute('aria-busy', String(pendingSaves > 0)); }
 }
 

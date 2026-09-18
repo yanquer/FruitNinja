@@ -3,6 +3,25 @@ import { describe, expect, it, vi } from 'vitest';
 import { defaultSave, readSave, updateSave, writeSave, type SaveData } from '../src/storage';
 
 describe('本地存档', (): void => {
+  it('旧存档及非法美术值默认基础版，高级版偏好能够还原', (): void => {
+    for (const art of [undefined, null, 'unknown', true]) {
+      expect(readSave({ getItem: (): string => JSON.stringify({ version: 1, settings: { art } }) }).settings.art).toBe('basic');
+    }
+    expect(readSave({ getItem: (): string => JSON.stringify({ version: 1, settings: { art: 'advanced' } }) }).settings.art).toBe('advanced');
+  });
+  it('美术偏好写入失败后恢复，不覆盖另一页面的战绩', async (): Promise<void> => {
+    const log = vi.spyOn(console, 'warn').mockImplementation((): void => {});
+    const save = defaultSave(); let raw = JSON.stringify(save); let failed = true;
+    const storage = { getItem: (): string => raw, setItem: (_key: string, value: string): void => {
+      if (failed) throw new Error('QuotaExceededError'); raw = value;
+    } };
+    try {
+      expect(await updateSave(save, (latest: SaveData): void => { latest.settings.art = 'advanced'; }, storage)).toBe(false);
+      const other = defaultSave(); other.records.zen.score = 90; raw = JSON.stringify(other); failed = false;
+      expect(await updateSave(save, (): void => {}, storage)).toBe(true);
+      expect(readSave(storage)).toMatchObject({ settings: { art: 'advanced' }, records: { zen: { score: 90 } } });
+    } finally { log.mockRestore(); }
+  });
   it('串行合并不同页面的新战绩和设置，保留引擎设置引用', async (): Promise<void> => {
     let raw: string | null = null; const first = defaultSave(); const stale = defaultSave(); const settings = stale.settings;
     const storage = { getItem: (): string | null => raw, setItem: (_key: string, value: string): void => { raw = value; } };

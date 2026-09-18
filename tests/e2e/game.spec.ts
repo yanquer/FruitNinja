@@ -1,5 +1,5 @@
 // 通过真实浏览器指针事件验证切果与界面流程，限时结算复用已单测的游戏时钟。
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type Route } from '@playwright/test';
 
 /** 等待页面与中文字形稳定，保留浏览器错误供断言。 */
 async function openGame(page: Page): Promise<string[]> {
@@ -24,6 +24,34 @@ async function flyingFruit(page: Page): Promise<{ x: number; y: number }> {
   });
 }
 
+test('真实高级素材切换、刷新恢复和基础画面回切', async ({ page }): Promise<void> => {
+  const errors = await openGame(page);
+  await page.getByRole('button', { name: '游戏设置' }).click();
+  await page.getByRole('radio', { name: /高级版/ }).check();
+  await expect(page.locator('#art-status')).toHaveText('已使用高级版美术。');
+  await expect(page.locator('#app')).toHaveAttribute('data-art', 'advanced');
+  await expect(page.locator('#app')).toHaveAttribute('aria-busy', 'false');
+  await page.reload(); await expect(page.locator('#app')).toHaveAttribute('data-art', 'advanced');
+  await page.getByRole('button', { name: '游戏设置' }).click();
+  await expect(page.getByRole('radio', { name: /高级版/ })).toBeChecked();
+  await page.getByRole('radio', { name: /基础版/ }).check();
+  await expect(page.locator('#app')).toHaveAttribute('data-art', 'basic');
+  await expect(page.locator('#app')).toHaveAttribute('aria-busy', 'false');
+  await page.reload(); await page.getByRole('button', { name: '游戏设置' }).click();
+  await expect(page.getByRole('radio', { name: /基础版/ })).toBeChecked(); expect(errors).toEqual([]);
+});
+
+test('高级美术加载失败后回退，并能重新选择重试', async ({ page }): Promise<void> => {
+  await page.route('**/assets/advanced/fruits.webp', (route: Route): Promise<void> => route.fulfill({ status: 503, body: 'Unavailable' }), { times: 1 });
+  await openGame(page); await page.getByRole('button', { name: '游戏设置' }).click();
+  await page.getByRole('radio', { name: /高级版/ }).check();
+  await expect(page.locator('#art-status')).toContainText('高级美术加载失败');
+  await expect(page.getByRole('radio', { name: /基础版/ })).toBeChecked();
+  await expect(page.locator('#app')).toHaveAttribute('aria-busy', 'false');
+  await page.getByRole('radio', { name: /高级版/ }).check();
+  await expect(page.locator('#art-status')).toHaveText('已使用高级版美术。');
+});
+
 test('模式切换、设置持久化与无溢出', async ({ page }): Promise<void> => {
   const errors = await openGame(page);
   await page.getByText('街机模式', { exact: true }).click(); await expect(page.locator('#mode-description')).toContainText('60 秒');
@@ -34,8 +62,34 @@ test('模式切换、设置持久化与无溢出', async ({ page }): Promise<voi
   expect(errors).toEqual([]);
 });
 
-test('鼠标或触屏切水果，暂停冻结，再次开局清零', async ({ page, isMobile }): Promise<void> => {
-  await openGame(page); await page.getByText('禅意模式', { exact: true }).click(); await page.getByRole('button', { name: '即刻出鞘' }).click();
+test('基础版默认选中，高级美术可选且其他设置正常保存', async ({ page }): Promise<void> => {
+  const errors = await openGame(page);
+  await page.getByRole('button', { name: '游戏设置' }).click();
+  await expect(page.getByRole('group', { name: '美术版本' })).toBeVisible();
+  await expect(page.getByRole('radio', { name: /基础版/ })).toBeChecked();
+  await expect(page.getByRole('radio', { name: /高级版/ })).toBeEnabled();
+  await expect(page.locator('#art-status')).toContainText('切换后立即生效');
+  await page.getByText('果汁特效', { exact: true }).click();
+  await expect(page.locator('#app')).toHaveAttribute('aria-busy', 'false');
+  await page.getByRole('button', { name: '关闭', exact: true }).click(); await page.reload();
+  await page.getByRole('button', { name: '游戏设置' }).click();
+  await expect(page.getByRole('radio', { name: /基础版/ })).toBeChecked();
+  await expect(page.locator('#setting-particles')).not.toBeChecked();
+  expect(await page.evaluate((): boolean => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.getByRole('button', { name: '关闭', exact: true }).click();
+  await page.getByRole('button', { name: '即刻出鞘' }).click();
+  await expect(page.getByRole('button', { name: '暂停游戏' })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+for (const style of ['basic', 'advanced'] as const) test(`${style} 美术下鼠标或触屏切水果，暂停冻结，再次开局清零`, async ({ page, isMobile }): Promise<void> => {
+  await openGame(page);
+  if (style === 'advanced') {
+    await page.getByRole('button', { name: '游戏设置' }).click(); await page.getByRole('radio', { name: /高级版/ }).check();
+    await expect(page.locator('#app')).toHaveAttribute('data-art', 'advanced');
+    await page.getByRole('button', { name: '关闭', exact: true }).click();
+  }
+  await page.getByText('禅意模式', { exact: true }).click(); await page.getByRole('button', { name: '即刻出鞘' }).click();
   const fruit = await flyingFruit(page);
   if (isMobile) await page.touchscreen.tap(fruit.x, fruit.y);
   else { await page.mouse.move(fruit.x - 60, fruit.y); await page.mouse.down(); await page.mouse.move(fruit.x + 60, fruit.y, { steps: 4 }); await page.mouse.up(); }
