@@ -1,0 +1,87 @@
+# 果切道场
+
+原创中文单机切水果游戏。鼠标拖动或触屏滑动切开水果，支持 Windows、macOS、Android、iPhone 与 iPad 的现代浏览器。
+
+交付形式是可安装、可离线运行的 **PWA 网页应用**，尚未生成 APK、IPA、EXE 或 DMG 原生安装包。无需账号、后端、API 密钥或运行时第三方网络请求。
+
+## 启动
+
+需要 Node.js 22.12+ 和 npm。
+
+```sh
+npm ci
+npm run dev
+```
+
+访问终端输出的本机地址；同一局域网的手机可访问终端输出的 Network 地址。开发模式不注册离线缓存。
+
+生产包与离线验证：
+
+```sh
+npm run build
+npm run preview
+```
+
+访问 `http://localhost:4173`。首次缓存完成显示“离线就绪”；之后可断网重新打开。安装与离线缓存需要 HTTPS 或 localhost，手机访问局域网 HTTP 地址仅供在线试玩。部署时将 `dist/` 放到 HTTPS 静态托管，子目录部署也支持。
+
+## 操作与模式
+
+- 电脑：按住鼠标左键划动；手机/平板：直接划动，支持多指。
+- 每枚水果 10 分；同一刀势连续命中至少 3 枚，每枚额外奖励 5 分；命中间隔超过 220 毫秒或抬手时结算刀势。
+- 经典模式：漏掉三枚水果或切到炸弹结束。
+- 街机模式：60 秒，漏果不扣分，炸弹扣 10 分，分数最低为零。
+- 禅意模式：90 秒，没有炸弹，漏果没有惩罚。
+- 点暂停按钮或按 Esc / 空格暂停；切换应用、隐藏页面自动暂停。
+- 成绩、局数与设置保存在当前浏览器，清除浏览器数据会清除纪录，不跨设备同步。
+
+设置支持音效、果汁粒子和振动开关。音频在用户操作后启动，振动依赖浏览器和设备支持；不支持时静默降级。
+
+## 安装
+
+- Android、Windows、macOS：在支持 PWA 的 Chrome / Edge 菜单选择安装应用。
+- iPhone / iPad：Safari → 分享 → 添加到主屏幕。
+- macOS Safari：文件 → 添加到程序坞。
+
+首次在线加载并缓存成功后可离线游玩。浏览器仍可能在系统空间紧张时清理离线数据，重新联网打开即可恢复资源。
+
+## 检查
+
+```sh
+npm test
+npx playwright install webkit
+npm run test:e2e
+```
+
+端到端检查使用本机 Chrome，以及 Playwright WebKit，覆盖桌面、手机触屏和平板配置。若机器未安装 Chrome，可运行 `npx playwright install chrome`。
+
+生产离线测试需要先构建并启动 `npm run preview`：
+
+```sh
+node scripts/check-offline.mjs
+```
+
+该检查会在隔离 Chrome 会话中加载资源、断开网络、刷新并实际开局/暂停。脚本不会操作个人 Chrome 配置。WebKit 的玩法交互已通过，但当前 Playwright 的离线导航返回 `WebKit encountered an internal error`，所以 Safari 的断网刷新尚未验收；可加 `--webkit` 复现。当前验证覆盖浏览器模拟设备，尚未进行实体 iPhone、Android、Windows 机器的安装验收。
+
+## 结构与扩展
+
+| 文件 | 职责 |
+| --- | --- |
+| [src/game/session.ts](src/game/session.ts) | 可单独测试的游戏状态、计分与模式规则 |
+| [src/game/rules.ts](src/game/rules.ts) | 连续线段碰撞、连斩与模式配置 |
+| [src/game/engine.ts](src/game/engine.ts) | 指针输入、物理、粒子、刀光与帧循环 |
+| [src/game/art.ts](src/game/art.ts) | 原创水果/切面缓存与竹林场景绘制 |
+| [src/game/audio.ts](src/game/audio.ts) | 原创 Web Audio 合成音效 |
+| [src/main.ts](src/main.ts) | 菜单、设置、结算、安装与 HUD |
+| [src/storage.ts](src/storage.ts) | 存档校验和存储异常降级 |
+| [src/service-worker.ts](src/service-worker.ts) | 完整资源包缓存、离线读取与旧版本清理 |
+| [DESIGN.md](DESIGN.md) | 视觉令牌、布局与交互规范 |
+
+三种模式复用同一状态机、渲染与输入处理；菜单水果和实战水果复用离屏缓存素材。粒子最多 240、刀光最多 100、果肉碎片最多 40，Canvas 像素比上限为 2；页面不可见时不更新绘制，避免资源持续增长。
+
+## 素材来源
+
+水果、果肉、竹林、图标与音效均由本项目代码原创绘制/合成，没有提取商业游戏素材。当前版本**未使用 AI 生图产物**：内置生图不可用，Chrome 生图自动化未成功，因此采用可维护的程序化美术。
+
+标题字体为 Ma Shan Zheng，来自 Google Fonts，以 SIL Open Font License 分发，已自托管字符子集。许可证见 [public/assets/FONT-LICENSE.txt](public/assets/FONT-LICENSE.txt)。正文使用系统中文字体。
+
+PWA 图标源文件为 [public/assets/icon.svg](public/assets/icon.svg)，可通过 `node scripts/create-icons.mjs` 重生成 PNG；两个 PNG 内嵌素材来源。游戏名称与视觉为本项目方案，不使用 Fruit Ninja 的官方标志或素材。

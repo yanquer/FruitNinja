@@ -1,0 +1,10 @@
+# 排除依赖、构建及本地验证产物。
+node_modules/
+dist/
+test-results/
+playwright-report/
+.impeccable/review/
+.env
+.env.*
+!.env.example
+.DS_Store
