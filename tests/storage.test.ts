@@ -1,6 +1,49 @@
 // 验证本地数据读写、损坏恢复、字段校验以及存储不可用时的降级。
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defaultSave, readSave, updateSave, writeSave, type SaveData } from '../src/storage';
+
+afterEach((): void => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+describe('数据库故障收口', (): void => {
+  it('事务创建异常返回失败并关闭连接，后续保存仍能恢复', async (): Promise<void> => {
+    vi.spyOn(console, 'warn').mockImplementation((): void => {});
+    const close = vi.fn();
+    const request = { result: { close, transaction: (): never => { throw new Error('InvalidStateError'); } }, onsuccess: null as (() => void) | null };
+    vi.stubGlobal('indexedDB', { open: (): object => request });
+    const save = defaultSave(); const operation = updateSave(save, (latest: SaveData): void => { latest.records.arcade.rounds++; });
+    await Promise.resolve(); request.onsuccess!();
+    expect(await operation).toBe(false); expect(close).toHaveBeenCalledOnce(); expect(save.records.arcade.rounds).toBe(1);
+  });
+  it('事务超时先等待回滚，再允许队列重试，避免重复结算', async (): Promise<void> => {
+    vi.useFakeTimers(); vi.spyOn(console, 'warn').mockImplementation((): void => {});
+    const read = { result: null, onsuccess: null as (() => void) | null };
+    const active = { abort: vi.fn(), objectStore: (): object => ({ get: (): object => read, put: vi.fn() }), onabort: null as (() => void) | null };
+    const request = { result: { close: vi.fn(), transaction: (): object => active }, onsuccess: null as (() => void) | null };
+    vi.stubGlobal('indexedDB', { open: (): object => request });
+    const save = defaultSave(); const operation = updateSave(save, (latest: SaveData): void => { latest.totalFruit += 3; });
+    await Promise.resolve(); request.onsuccess!(); read.onsuccess!();
+    await vi.advanceTimersByTimeAsync(5100); expect(active.abort).toHaveBeenCalledOnce();
+    expect(await Promise.race([operation, Promise.resolve('pending')])).toBe('pending');
+    active.onabort!(); expect(await operation).toBe(false); expect(save.totalFruit).toBe(3);
+  });
+  it('打开挂起后恢复操作，迟到连接不得重复写入待恢复成绩', async (): Promise<void> => {
+    vi.useFakeTimers(); vi.spyOn(console, 'warn').mockImplementation((): void => {});
+    const close = vi.fn(); const transaction = vi.fn();
+    const request = { result: { close, transaction }, onsuccess: null as (() => void) | null };
+    vi.stubGlobal('indexedDB', { open: (): object => request });
+    const save = defaultSave();
+    const operation = updateSave(save, (latest: SaveData): void => { latest.records.zen.rounds++; latest.totalFruit += 3; });
+    await vi.advanceTimersByTimeAsync(5100);
+    expect(await Promise.race([operation, Promise.resolve('pending')])).toBe(false);
+    expect(save.records.zen.rounds).toBe(1); expect(save.totalFruit).toBe(3);
+    request.onsuccess!(); expect(close).toHaveBeenCalledOnce(); expect(transaction).not.toHaveBeenCalled();
+    let raw = JSON.stringify(defaultSave());
+    expect(await updateSave(save, (): void => {}, {
+      getItem: (): string => raw, setItem: (_key: string, value: string): void => { raw = value; },
+    })).toBe(true);
+    expect(JSON.parse(raw)).toMatchObject({ records: { zen: { rounds: 1 } }, totalFruit: 3 });
+  });
+});
 
 describe('本地存档', (): void => {
   it('旧存档及非法美术值默认基础版，高级版偏好能够还原', (): void => {

@@ -9,6 +9,30 @@ async function openGame(page: Page): Promise<string[]> {
   return errors;
 }
 
+test('数据库打开挂起时仍能开局，恢复后只保存一次本局成绩', async ({ page }): Promise<void> => {
+  await page.addInitScript((): void => {
+    const original = IDBFactory.prototype.open; let first = true;
+    IDBFactory.prototype.open = function (...args: Parameters<IDBFactory['open']>): IDBOpenDBRequest {
+      if (first) { first = false; return new EventTarget() as IDBOpenDBRequest; }
+      return original.apply(this, args);
+    };
+  });
+  const errors = await openGame(page);
+  await expect(page.locator('#app')).not.toHaveAttribute('inert', '', { timeout: 7000 });
+  await expect(page.locator('#toast')).toContainText('无法保存');
+  await page.getByText('街机模式', { exact: true }).click(); await page.getByRole('button', { name: '开始游戏' }).click();
+  await page.evaluate(async (): Promise<void> => {
+    const { game } = await import(document.querySelector<HTMLScriptElement>('script[src*="/src/main.ts"]')!.src);
+    game.session.slice(); game.session.tick(60);
+  });
+  await expect(page.locator('.result-score strong')).toHaveText('10');
+  await page.getByRole('button', { name: '返回道场', exact: true }).click();
+  await page.getByRole('button', { name: /我的战绩/ }).click();
+  const row = page.getByRole('row').filter({ hasText: '街机模式' });
+  await expect(row.locator('td').nth(0)).toHaveText('10'); await expect(row.locator('td').last()).toHaveText('1');
+  expect(errors).toEqual([]);
+});
+
 /** 在测试环境读取正在飞行的真实水果位置，切割仍由浏览器指针输入完成。 */
 async function flyingFruit(page: Page): Promise<{ x: number; y: number }> {
   await expect.poll(async (): Promise<boolean> => page.evaluate(async (): Promise<boolean> => {

@@ -66,20 +66,44 @@ function mergePending(latest: SaveData, base: SaveData, changed: SaveData): void
 /** 在浏览器读写事务内读取并更新完整存档，跨标签页由数据库保证原子性。 */
 function transactSave(change: (raw: string | null) => SaveData): Promise<SaveData> {
   return new Promise((resolve, reject): void => {
-    const request = indexedDB.open('fruit-dojo', 1);
-    request.onupgradeneeded = (): void => { request.result.createObjectStore('saves'); };
-    request.onerror = (): void => reject(request.error);
+    let settled = false; let database: IDBDatabase | undefined; let transaction: IDBTransaction | undefined;
+    /** 只在结果确定后释放连接，避免超时后仍提交造成重试重复累计。 */
+    const finish = (error?: unknown, latest?: SaveData): void => {
+      if (settled) return;
+      settled = true; clearTimeout(timeout); database?.close();
+      if (latest) resolve(latest); else reject(error);
+    };
+    const timeout = setTimeout((): void => {
+      if (!transaction) { finish(new Error('Save database open timed out')); return; }
+      // 已创建的事务必须等待取消或提交结果，不能仅让 Promise 超时。
+      try { transaction.abort(); } catch { /* 事务已结束时由完成事件提供最终结果。 */ }
+    }, 5000);
+    let request: IDBOpenDBRequest;
+    try { request = indexedDB.open('fruit-dojo', 1); }
+    catch (error) { finish(error); return; }
+    request.onupgradeneeded = (): void => {
+      if (settled) { request.transaction?.abort(); return; }
+      request.result.createObjectStore('saves');
+    };
+    request.onerror = (): void => finish(request.error);
+    request.onblocked = (): void => finish(new Error('Save database upgrade blocked'));
     request.onsuccess = (): void => {
-      const database = request.result;
-      const transaction = database.transaction('saves', 'readwrite');
-      const records = transaction.objectStore('saves'); const read = records.get(KEY);
-      let latest: SaveData;
-      read.onsuccess = (): void => {
-        try { latest = change(typeof read.result === 'string' ? read.result : null); records.put(JSON.stringify(latest), KEY); }
-        catch (error) { transaction.abort(); reject(error); }
-      };
-      transaction.oncomplete = (): void => { database.close(); resolve(latest); };
-      transaction.onabort = (): void => { database.close(); reject(transaction.error ?? new Error('Save transaction aborted')); };
+      database = request.result;
+      if (settled) { database.close(); return; }
+      database.onversionchange = (): void => database?.close();
+      try {
+        const active = database.transaction('saves', 'readwrite'); transaction = active;
+        let latest: SaveData;
+        active.oncomplete = (): void => finish(undefined, latest);
+        active.onabort = (): void => finish(active.error ?? new Error('Save transaction aborted'));
+        const records = active.objectStore('saves'); const read = records.get(KEY);
+        read.onsuccess = (): void => {
+          try { latest = change(typeof read.result === 'string' ? read.result : null); records.put(JSON.stringify(latest), KEY); }
+          catch { active.abort(); }
+        };
+      } catch (error) {
+        if (transaction) transaction.abort(); else finish(error);
+      }
     };
   });
 }
