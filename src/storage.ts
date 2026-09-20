@@ -48,6 +48,7 @@ export function writeSave(data: SaveData, storage?: Pick<Storage, 'setItem'>): b
 
 let saveQueue: Promise<void> = Promise.resolve();
 const pendingSaves = new WeakMap<SaveData, { base: SaveData; changed: SaveData }>();
+const saveSnapshots = new WeakMap<SaveData, SaveData>();
 
 /** 将此前未能写入的增量合并到最新存档，避免恢复存储时丢失本会话成绩。 */
 function mergePending(latest: SaveData, base: SaveData, changed: SaveData): void {
@@ -113,7 +114,8 @@ export function updateSave(current: SaveData, change: (latest: SaveData) => void
   storage?: Pick<Storage, 'getItem' | 'setItem'>): Promise<boolean> {
   const operation = saveQueue.then(async (): Promise<boolean> => {
     const pending = pendingSaves.get(current); let intended: SaveData | undefined;
-    let base = structuredClone(pending?.base ?? current); let saved = false;
+    // 界面可能已乐观修改设置；失败恢复的基线必须取上次完成保存流程的快照。
+    let base = structuredClone(pending?.base ?? saveSnapshots.get(current) ?? current); let saved = false;
     /** 基于事务读取的数据应用增量，保留失败恢复所需的原始快照。 */
     const prepare = (latest: SaveData): SaveData => {
       base = structuredClone(latest); intended = structuredClone(latest);
@@ -131,6 +133,7 @@ export function updateSave(current: SaveData, change: (latest: SaveData) => void
       if (!intended) prepare(base);
     }
     Object.assign(current.settings, intended!.settings); current.records = intended!.records; current.totalFruit = intended!.totalFruit;
+    saveSnapshots.set(current, structuredClone(current));
     if (saved) pendingSaves.delete(current);
     else pendingSaves.set(current, { base, changed: structuredClone(current) });
     return saved;

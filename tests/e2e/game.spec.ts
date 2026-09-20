@@ -9,6 +9,86 @@ async function openGame(page: Page): Promise<string[]> {
   return errors;
 }
 
+/** 暂缓一次真实数据库连接回调，允许精确复现存档与用户导航的竞争。 */
+async function delayNextSave(page: Page): Promise<void> {
+  await page.evaluate((): void => {
+    const original = IDBFactory.prototype.open;
+    IDBFactory.prototype.open = function (...args: Parameters<IDBFactory['open']>): IDBOpenDBRequest {
+      IDBFactory.prototype.open = original;
+      const request = original.apply(this, args);
+      request.addEventListener('success', (event: Event): void => {
+        event.stopImmediatePropagation();
+        (window as Window & { releaseSave?: () => void }).releaseSave = (): void => { request.onsuccess?.call(request, event); };
+      }, { once: true });
+      return request;
+    };
+  });
+}
+
+/** 恢复被夹具暂缓的存档流程，并等待界面完成同步。 */
+async function releaseSave(page: Page): Promise<void> {
+  await page.waitForFunction((): boolean => typeof (window as Window & { releaseSave?: () => void }).releaseSave === 'function');
+  await page.evaluate((): void => { (window as Window & { releaseSave?: () => void }).releaseSave!(); });
+  await expect(page.locator('#app')).toHaveAttribute('aria-busy', 'false');
+}
+
+test('迟到的战绩读取不能遮挡已经开始的对局', async ({ page }): Promise<void> => {
+  const errors = await openGame(page); await expect(page.locator('#app')).toHaveAttribute('aria-busy', 'false');
+  await delayNextSave(page); await page.getByRole('button', { name: /我的战绩/ }).click();
+  await page.getByRole('button', { name: '开始游戏' }).click(); await releaseSave(page);
+  await expect(page.locator('#dialog')).not.toBeVisible();
+  await expect(page.locator('#hud')).toBeVisible(); expect(errors).toEqual([]);
+});
+
+test('迟到的战绩读取不替换用户随后打开的设置', async ({ page }): Promise<void> => {
+  await openGame(page); await expect(page.locator('#app')).toHaveAttribute('aria-busy', 'false');
+  await delayNextSave(page); await page.getByRole('button', { name: /我的战绩/ }).click();
+  await page.getByRole('button', { name: '游戏设置' }).click(); await releaseSave(page);
+  await expect(page.getByRole('group', { name: '美术版本' })).toBeVisible();
+  await expect(page.getByRole('table')).not.toBeVisible();
+});
+
+test('旧局结算迟到时保存战绩但不打断已经重开的对局', async ({ page }): Promise<void> => {
+  await openGame(page); await page.getByRole('button', { name: '开始游戏' }).click(); await delayNextSave(page);
+  await page.evaluate(async (): Promise<void> => {
+    const { game } = await import(document.querySelector<HTMLScriptElement>('script[src*="/src/main.ts"]')!.src);
+    game.session.slice(); game.session.bomb();
+  });
+  await expect(page.locator('#app')).toHaveAttribute('aria-busy', 'true');
+  await page.getByRole('button', { name: '暂停游戏' }).click(); await page.getByRole('button', { name: '重新开始' }).click();
+  await releaseSave(page); await expect(page.locator('#dialog')).not.toBeVisible();
+  await expect(page.locator('#score')).toHaveText('0');
+  await page.getByRole('button', { name: '暂停游戏' }).click(); await page.getByRole('button', { name: '返回道场' }).click();
+  await page.getByRole('button', { name: /我的战绩/ }).click();
+  const row = page.getByRole('row').filter({ hasText: '经典模式' });
+  await expect(row.locator('td').nth(0)).toHaveText('10'); await expect(row.locator('td').last()).toHaveText('1');
+});
+
+test('竖屏期间完成战绩读取仍由方向引导隔离交互', async ({ page }): Promise<void> => {
+  await openGame(page); await expect(page.locator('#app')).toHaveAttribute('aria-busy', 'false');
+  await delayNextSave(page); await page.getByRole('button', { name: /我的战绩/ }).click();
+  await page.setViewportSize({ width: 390, height: 844 }); await expect(page.locator('#orientation-gate')).toBeVisible();
+  await releaseSave(page);
+  expect(await page.evaluate((): boolean => !!document.activeElement?.closest('#orientation-gate'))).toBe(true);
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect(page.locator('#orientation-gate')).not.toBeVisible();
+});
+
+test('音效关闭在数据库拒绝打开后仍能恢复保存', async ({ page }): Promise<void> => {
+  await openGame(page); await expect(page.locator('#app')).toHaveAttribute('aria-busy', 'false');
+  await page.evaluate((): void => {
+    const original = IDBFactory.prototype.open;
+    IDBFactory.prototype.open = function (): never {
+      IDBFactory.prototype.open = original; throw new DOMException('Denied', 'SecurityError');
+    };
+  });
+  await page.getByRole('button', { name: '关闭音效' }).click();
+  await expect(page.getByRole('button', { name: '开启音效' })).toBeVisible();
+  await page.getByRole('button', { name: /我的战绩/ }).click();
+  await page.getByRole('button', { name: '关闭', exact: true }).click(); await page.reload();
+  await expect(page.getByRole('button', { name: '开启音效' })).toBeVisible();
+});
+
 test('数据库打开挂起时仍能开局，恢复后只保存一次本局成绩', async ({ page }): Promise<void> => {
   await page.addInitScript((): void => {
     const original = IDBFactory.prototype.open; let first = true;

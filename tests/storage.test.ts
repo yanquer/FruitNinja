@@ -46,6 +46,21 @@ describe('数据库故障收口', (): void => {
 });
 
 describe('本地存档', (): void => {
+  it.each(['sound', 'particles', 'vibration'] as const)('乐观关闭 %s 后读库失败，恢复时保留偏好与其他页面成绩', async (key): Promise<void> => {
+    vi.spyOn(console, 'warn').mockImplementation((): void => {});
+    const save = defaultSave(); let raw = JSON.stringify(save); let denied = false;
+    const storage = {
+      getItem: (): string => { if (denied) throw new Error('SecurityError'); return raw; },
+      setItem: (_key: string, value: string): void => { if (denied) throw new Error('SecurityError'); raw = value; },
+    };
+    await updateSave(save, (): void => {}, storage); save.settings[key] = false; denied = true;
+    expect(await updateSave(save, (latest: SaveData): void => { latest.settings[key] = false; }, storage)).toBe(false);
+    const other = defaultSave(); other.records.classic = { score: 45, combo: 3, rounds: 1 }; other.totalFruit = 3;
+    raw = JSON.stringify(other); denied = false;
+    expect(await updateSave(save, (): void => {}, storage)).toBe(true);
+    expect(readSave(storage).settings[key]).toBe(false);
+    expect(save).toMatchObject({ records: { classic: { score: 45, combo: 3, rounds: 1 } }, totalFruit: 3 });
+  });
   it('旧存档及非法美术值默认基础版，高级版偏好能够还原', (): void => {
     for (const art of [undefined, null, 'unknown', true]) {
       expect(readSave({ getItem: (): string => JSON.stringify({ version: 1, settings: { art } }) }).settings.art).toBe('basic');

@@ -13,6 +13,8 @@ const save = readSave();
 let selectedMode: Mode = 'classic';
 let lastFocus: HTMLElement | null = null;
 let modalKind = '';
+let viewRevision = 0;
+let roundRevision = 0;
 let toastTimer = 0;
 let pendingSaves = 0;
 let requestedArt: ArtStyle = 'basic';
@@ -130,6 +132,7 @@ function bindEvents(): void {
 /** 切换主菜单为游戏画布，并将焦点交给游戏区域。 */
 function startGame(): void {
   if (portrait.matches) { syncOrientation(); return; }
+  viewRevision++; roundRevision++;
   if (dialog.open) dialog.close(); modalKind = '';
   element('#menu').hidden = true; element('#hud').hidden = false; app.classList.add('is-playing');
   game.start(selectedMode); canvas.focus({ preventScroll: true });
@@ -137,6 +140,7 @@ function startGame(): void {
 
 /** 回到菜单并恢复主要操作按钮焦点。 */
 function backToMenu(): void {
+  viewRevision++; roundRevision++;
   dialog.close(); modalKind = ''; game.menu(); element('#menu').hidden = false; element('#hud').hidden = true;
   app.classList.remove('is-playing'); updateBest(); element('#start').focus();
 }
@@ -160,14 +164,19 @@ function updateHud(session: Session): void {
 
 /** 使用原生模态对话框提供焦点约束并保留返回焦点。 */
 function openDialog(kind: string, content: string): void {
+  viewRevision++;
   if (!dialog.open) lastFocus = document.activeElement as HTMLElement | null;
   modalKind = kind; element('#dialog-content').innerHTML = content;
   if (!dialog.open) dialog.showModal();
+  // 异步战绩或结算完成时，方向引导仍须保持在最上层并接管焦点。
+  const gate = element<HTMLDialogElement>('#orientation-gate');
+  if (gate.open) { gate.close(); gate.showModal(); }
   dialog.querySelector<HTMLButtonElement>('[data-close]')?.addEventListener('click', closeDialog);
 }
 
 /** 关闭浮层时恢复暂停游戏或原控制项焦点。 */
 function closeDialog(): void {
+  viewRevision++;
   if (modalKind === 'result') { backToMenu(); return; }
   dialog.close(); modalKind = '';
   if (game.session.phase === 'paused') { game.resume(); canvas.focus(); }
@@ -188,12 +197,14 @@ function showPause(): void {
 
 /** 保存已完成单局并呈现真实成绩，未完成的游戏不写入局数。 */
 async function showResult(result: GameResult): Promise<void> {
+  const completedRound = roundRevision;
   let isBest = false;
   await persist((latest: SaveData): void => {
     const record = latest.records[result.mode]; isBest = result.score > record.score;
     record.score = Math.max(record.score, result.score); record.combo = Math.max(record.combo, result.combo); record.rounds++;
     latest.totalFruit += result.sliced;
   });
+  if (completedRound !== roundRevision) return;
   const record = save.records[result.mode];
   openDialog('result', `${dialogHeader(isBest ? '新纪录，漂亮！' : '今日这一刀。')}<p class="dialog-description">${result.reason}</p><div class="result-score"><strong>${result.score}</strong><span>${MODES[result.mode].name} · 本局得分</span></div><div class="result-stats"><div><strong>${result.sliced}</strong><span>切开水果</span></div><div><strong>${result.combo}</strong><span>最高连斩</span></div><div><strong>${record.score}</strong><span>历史最佳</span></div></div><button class="primary-action" id="again">${icon('retry')}再来一局</button><button class="plain-action" id="return">返回道场</button>`);
   element('#again').addEventListener('click', startGame); element('#return').addEventListener('click', backToMenu);
@@ -260,7 +271,9 @@ function settingRow(key: 'sound' | 'particles' | 'vibration', title: string, des
 
 /** 展示三种模式的真实本地纪录和空状态。 */
 async function showRecords(): Promise<void> {
+  const request = ++viewRevision;
   await persist((): void => {});
+  if (request !== viewRevision) return;
   const played = Object.values(save.records).some((record): boolean => record.rounds > 0);
   openDialog('records', `${dialogHeader('每一刀，都算数')}<p class="dialog-description">${played ? `你已切开 ${save.totalFruit} 枚水果。继续创造自己的纪录。` : '还没有战绩。第一份纪录，等你出鞘。'}</p><table class="record-table"><thead><tr><th>模式</th><th>最高分</th><th>最高连斩</th><th>局数</th></tr></thead><tbody>${(Object.keys(MODES) as Mode[]).map((mode: Mode): string => `<tr><th>${MODES[mode].name}</th><td>${save.records[mode].score}</td><td>${save.records[mode].combo}</td><td>${save.records[mode].rounds}</td></tr>`).join('')}</tbody></table><p class="storage-note">战绩仅保存在这台设备的当前浏览器中。</p>`);
 }
