@@ -47,14 +47,14 @@ export function writeSave(data: SaveData, storage?: Pick<Storage, 'setItem'>): b
 }
 
 let saveQueue: Promise<void> = Promise.resolve();
-const pendingSaves = new WeakMap<SaveData, { base: SaveData; changed: SaveData }>();
+const pendingSaves = new WeakMap<SaveData, { base: SaveData; changed: SaveData; settings: Set<keyof Settings> }>();
 const saveSnapshots = new WeakMap<SaveData, SaveData>();
 
 /** 将此前未能写入的增量合并到最新存档，避免恢复存储时丢失本会话成绩。 */
-function mergePending(latest: SaveData, base: SaveData, changed: SaveData): void {
-  if (base.settings.art !== changed.settings.art) latest.settings.art = changed.settings.art;
+function mergePending(latest: SaveData, base: SaveData, changed: SaveData, settings: ReadonlySet<keyof Settings>): void {
+  if (settings.has('art')) latest.settings.art = changed.settings.art;
   for (const key of ['sound', 'particles', 'vibration'] as const) {
-    if (base.settings[key] !== changed.settings[key]) latest.settings[key] = changed.settings[key];
+    if (settings.has(key)) latest.settings[key] = changed.settings[key];
   }
   for (const mode of ['classic', 'arcade', 'zen'] as const) {
     latest.records[mode].score = Math.max(latest.records[mode].score, changed.records[mode].score);
@@ -114,13 +114,20 @@ export function updateSave(current: SaveData, change: (latest: SaveData) => void
   storage?: Pick<Storage, 'getItem' | 'setItem'>): Promise<boolean> {
   const operation = saveQueue.then(async (): Promise<boolean> => {
     const pending = pendingSaves.get(current); let intended: SaveData | undefined;
+    const changedSettings = new Set<keyof Settings>(pending?.settings);
     // 界面可能已乐观修改设置；失败恢复的基线必须取上次完成保存流程的快照。
     let base = structuredClone(pending?.base ?? saveSnapshots.get(current) ?? current); let saved = false;
     /** 基于事务读取的数据应用增量，保留失败恢复所需的原始快照。 */
     const prepare = (latest: SaveData): SaveData => {
       base = structuredClone(latest); intended = structuredClone(latest);
-      if (pending) mergePending(intended, pending.base, pending.changed);
-      change(intended); return intended;
+      if (pending) mergePending(intended, pending.base, pending.changed, pending.settings);
+      const before = { ...intended.settings };
+      change(intended);
+      // 即使连续失败期间改回原值，也保留显式修改过的字段及其最后选择。
+      for (const key of ['art', 'sound', 'particles', 'vibration'] as const) {
+        if (before[key] !== intended.settings[key]) changedSettings.add(key);
+      }
+      return intended;
     };
     try {
       if (storage) saved = writeSave(prepare(readSave(storage, base)), storage);
@@ -135,7 +142,7 @@ export function updateSave(current: SaveData, change: (latest: SaveData) => void
     Object.assign(current.settings, intended!.settings); current.records = intended!.records; current.totalFruit = intended!.totalFruit;
     saveSnapshots.set(current, structuredClone(current));
     if (saved) pendingSaves.delete(current);
-    else pendingSaves.set(current, { base, changed: structuredClone(current) });
+    else pendingSaves.set(current, { base, changed: structuredClone(current), settings: changedSettings });
     return saved;
   });
   saveQueue = operation.then((): void => {}, (): void => {});

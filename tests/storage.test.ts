@@ -46,6 +46,24 @@ describe('数据库故障收口', (): void => {
 });
 
 describe('本地存档', (): void => {
+  it.each(['sound', 'particles', 'vibration', 'art'] as const)('连续失败后将 %s 改回原值，恢复仍以本页最后选择为准', async (key): Promise<void> => {
+    vi.spyOn(console, 'warn').mockImplementation((): void => {});
+    const save = defaultSave(); let raw = JSON.stringify(save); let denied = false;
+    const storage = {
+      getItem: (): string => { if (denied) throw new Error('SecurityError'); return raw; },
+      setItem: (_key: string, value: string): void => { if (denied) throw new Error('SecurityError'); raw = value; },
+    };
+    await updateSave(save, (): void => {}, storage);
+    const original = save.settings[key]; const changed = key === 'art' ? 'advanced' : false;
+    denied = true; Object.assign(save.settings, { [key]: changed });
+    await updateSave(save, (latest: SaveData): void => { Object.assign(latest.settings, { [key]: changed }); latest.totalFruit += 3; }, storage);
+    const other = defaultSave(); Object.assign(other.settings, { [key]: changed }); other.totalFruit = 3; raw = JSON.stringify(other);
+    Object.assign(save.settings, { [key]: original });
+    await updateSave(save, (latest: SaveData): void => { Object.assign(latest.settings, { [key]: original }); latest.totalFruit += 3; }, storage);
+    denied = false; expect(await updateSave(save, (): void => {}, storage)).toBe(true);
+    expect(readSave(storage).settings[key]).toBe(original); expect(save.totalFruit).toBe(9);
+    await updateSave(save, (): void => {}, storage); expect(save.totalFruit).toBe(9);
+  });
   it.each(['sound', 'particles', 'vibration'] as const)('乐观关闭 %s 后读库失败，恢复时保留偏好与其他页面成绩', async (key): Promise<void> => {
     vi.spyOn(console, 'warn').mockImplementation((): void => {});
     const save = defaultSave(); let raw = JSON.stringify(save); let denied = false;
