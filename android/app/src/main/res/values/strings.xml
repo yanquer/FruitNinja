@@ -1,0 +1,8 @@
+<?xml version='1.0' encoding='utf-8'?>
+<!-- Android 应用封装配置与资源，支持本地游戏安装运行。 -->
+<resources>
+    <string name="app_name">果切道场</string>
+    <string name="title_activity_main">果切道场</string>
+    <string name="package_name">com.fruitdojo.game</string>
+    <string name="custom_url_scheme">com.fruitdojo.game</string>
+</resources>

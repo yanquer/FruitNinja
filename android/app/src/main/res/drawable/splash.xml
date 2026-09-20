@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 应用封装配置与资源，支持本地游戏安装运行。 -->
+<!-- 使用道场底色作为启动背景，避免默认模板画面。 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#29170f" />
+</shape>

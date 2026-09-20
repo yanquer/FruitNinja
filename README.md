@@ -2,7 +2,7 @@
 
 原创中文单机切水果游戏。鼠标拖动或触屏滑动切开水果，支持 Windows、macOS、Android、iPhone 与 iPad 的现代浏览器。
 
-交付形式是可安装、可离线运行的 **PWA 网页应用**，尚未生成 APK、IPA、EXE 或 DMG 原生安装包。无需账号、后端、API 密钥或运行时第三方网络请求。
+交付形式包括可安装、可离线运行的 **PWA 网页应用**，以及使用 Capacitor 封装的 **Android APK**；尚未生成 IPA、EXE 或 DMG 原生安装包。无需账号、后端、API 密钥或运行时第三方网络请求。
 
 ## 启动
 
@@ -43,6 +43,29 @@ npm run preview
 设置新增“美术版本”：经典木板场景为默认的**基础版**，旧存档自动沿用基础版。**高级版**使用在 Chrome 的 ChatGPT 中生成的竹林背景、水果和果肉切面；选择后自动加载并保存偏好，下次打开仍沿用所选版本。加载失败会保留基础版并提示重试。美术切换不改变计分、碰撞或战绩。
 
 ## 安装
+
+### Android APK
+
+APK 将同一套游戏代码、字体及两套美术素材装入应用，支持本地离线运行，手机固定横屏（可左右翻转）。应用名为“果切道场”，包名为 `com.fruitdojo.game`，支持 Android 7.0 及以上。APK 内的战绩与设置独立于浏览器 PWA。
+
+构建需要 Node.js 22.12+、JDK 21、Android SDK 36，将 `JAVA_HOME` 指向 JDK 21，并在本机 `android/local.properties` 中配置 `sdk.dir`；该本机配置不进入版本控制。首次构建需要联网下载依赖。
+
+```sh
+npm ci
+npm run build:apk
+```
+
+产物位于 `android/app/build/outputs/apk/debug/app-debug.apk`，使用本机调试签名，适合直接安装验证；应用商店发布需另行配置正式签名。
+
+通过 `adb devices -l` 确认设备序列号后，仅安装、不启动：
+
+```sh
+adb -s <设备序列号> install -r android/app/build/outputs/apk/debug/app-debug.apk
+```
+
+后续修改网页内容后，重新执行 `npm run build:apk` 会构建并同步网页资源。保留相同签名及包名可覆盖安装并保留应用数据。
+
+### PWA
 
 - Android、Windows、macOS：在支持 PWA 的 Chrome / Edge 菜单选择安装应用。
 - iPhone / iPad：Safari → 分享 → 添加到主屏幕。
@@ -105,4 +128,4 @@ WebKit 的 `setOffline` 导航在当前 Playwright 环境返回 `WebKit encounte
 
 标题字体为 Ma Shan Zheng，来自 Google Fonts，以 SIL Open Font License 分发，已自托管字符子集。许可证见 [public/assets/FONT-LICENSE.txt](public/assets/FONT-LICENSE.txt)。正文使用系统中文字体。
 
-PWA 图标源文件为 [public/assets/icon.svg](public/assets/icon.svg)，可通过 `node scripts/create-icons.mjs` 重生成 PNG；两个 PNG 内嵌素材来源。游戏名称与视觉为本项目方案，不使用 Fruit Ninja 的官方标志或素材。
+应用图标由 **Chrome 中的 ChatGPT 生图**生成，以鲜红西瓜、斜切刀光和深青背景表现切果动感。[生成原图](public/assets/icon-source.png)与[来源及完整提示词](public/assets/icon-source.png.json)随项目保存。运行 `node scripts/create-icons.mjs` 可统一生成 PWA 的 192／512 像素图标，以及 Android 各屏幕密度的普通、圆形和自适应图标。图像未预画圆角，自适应图标由系统裁切；游戏名称与视觉为本项目原创方案，不使用 Fruit Ninja 的官方标志或素材。
