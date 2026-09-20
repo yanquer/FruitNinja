@@ -1,4 +1,4 @@
-// 原创程序化游戏美术：预渲染水果、果肉切面与竹林场景，降低逐帧开销。
+// 原创程序化游戏美术：预渲染水果、果肉切面与木质场景，降低逐帧开销。
 import type { FruitKind } from './rules';
 import type { ArtStyle } from '../storage';
 import { advancedSprite, paintAdvancedLandscape } from './advanced-art';
@@ -117,51 +117,44 @@ export function fruitSprite(kind: FruitKind, cut = false, style: ArtStyle = 'bas
   sprites.set(key, canvas); return canvas;
 }
 
-/** 用原生画布绘制分层竹林，仅在尺寸变化时重绘背景。 */
+/** 绘制经典木质道场，仅在尺寸或美术变化时生成纹理，避免逐帧开销。 */
 export function paintLandscape(canvas: HTMLCanvasElement, width: number, height: number, style: ArtStyle = 'basic'): void {
   if (style === 'advanced' && paintAdvancedLandscape(canvas, width, height)) return;
   canvas.width = width; canvas.height = height; const ctx = canvas.getContext('2d')!;
-  const wash = ctx.createLinearGradient(0, 0, 0, height);
-  wash.addColorStop(0, '#153b38'); wash.addColorStop(0.6, '#1b4540'); wash.addColorStop(1, '#0a2424');
-  ctx.fillStyle = wash; ctx.fillRect(0, 0, width, height);
-  const moonX = width * 0.78; const moonY = height * 0.2; const moonR = Math.min(width, height) * 0.075;
-  const mist = ctx.createRadialGradient(moonX, moonY, 0, moonX, moonY, moonR * 5);
-  mist.addColorStop(0, '#c5dbad20'); mist.addColorStop(1, '#c5dbad00'); ctx.fillStyle = mist; ctx.fillRect(0, 0, width, height);
-  ellipse(ctx, moonX, moonY, moonR, moonR, '#d8dfbcb0');
-  for (let layer = 0; layer < 3; layer++) {
-    ctx.fillStyle = ['#35615b38', '#274f4966', '#12332f90'][layer]; ctx.beginPath(); ctx.moveTo(0, height);
-    for (let x = 0; x <= width + 30; x += 30) {
-      const y = height * (0.48 + layer * 0.13) + Math.sin(x / (width * 0.14) + layer * 3) * height * 0.08 + Math.sin(x / (width * 0.047) + layer) * height * 0.018;
-      ctx.lineTo(x, y);
+  ctx.fillStyle = '#402719'; ctx.fillRect(0, 0, width, height);
+  const plank = Math.max(85, width / 11);
+  for (let index = 0; index < Math.ceil(width / plank); index++) {
+    const x = index * plank;
+    const tone = ctx.createLinearGradient(x, 0, x + plank, 0);
+    tone.addColorStop(0, '#29180f'); tone.addColorStop(0.035, '#64422a');
+    tone.addColorStop(0.4, index % 2 ? '#57361f' : '#624128'); tone.addColorStop(1, '#3c2416');
+    ctx.fillStyle = tone; ctx.fillRect(x, 0, plank, height);
+    ctx.save(); ctx.beginPath(); ctx.rect(x + 3, 0, plank - 5, height); ctx.clip();
+    // 固定正弦纹路在缩放与刷新后保持一致，不为纹理分配随机噪声图像。
+    for (let grain = 0; grain < 46; grain++) {
+      const gx = x + grain * plank / 46;
+      ctx.strokeStyle = grain % 3 ? '#e1a86a0c' : '#1a0a0830'; ctx.lineWidth = grain % 4 ? 0.8 : 1.8;
+      ctx.beginPath();
+      for (let y = -20; y <= height + 20; y += 12) {
+        const bend = Math.sin(y / 110 + index * 2 + grain * 0.11) * 5 + Math.sin(y / 43 + grain * 0.08) * 1.5;
+        if (y === -20) ctx.moveTo(gx + bend, y); else ctx.lineTo(gx + bend, y);
+      }
+      ctx.stroke();
     }
-    ctx.lineTo(width, height); ctx.closePath(); ctx.fill();
-  }
-  for (let side = 0; side < 2; side++) {
-    for (let i = 0; i < 5; i++) {
-      const x = side === 0 ? width * (i * 0.029 - 0.04) : width * (1.04 - i * 0.025);
-      bamboo(ctx, x, height, height * (0.9 + (i % 3) * 0.1), (side ? -1 : 1) * (0.05 + i * 0.015), i, Math.min(1, width / 1100));
+    for (let ring = 1; ring <= 6; ring++) {
+      ctx.strokeStyle = '#21110b35'; ctx.lineWidth = 1.2; ctx.beginPath();
+      ctx.ellipse(x + plank * .57, height * ((index * .37 + .21) % 1), ring * 3, ring * 12, .08, 0, TAU); ctx.stroke();
     }
+    ctx.restore();
+    ctx.fillStyle = '#190e09'; ctx.fillRect(x, 0, 2, height);
+    ctx.fillStyle = '#c3914e20'; ctx.fillRect(x + 2, 0, 1, height);
   }
-  const vignette = ctx.createRadialGradient(width / 2, height * 0.4, height * 0.15, width / 2, height * 0.45, Math.max(width, height) * 0.65);
-  vignette.addColorStop(0, '#04181500'); vignette.addColorStop(1, '#031d1bb8'); ctx.fillStyle = vignette; ctx.fillRect(0, 0, width, height);
-}
-
-/** 绘制带竹节与叶簇的单根竹子，远近使用不同透明度。 */
-function bamboo(ctx: Context, x: number, y: number, height: number, angle: number, depth: number, scale: number): void {
-  ctx.save(); ctx.translate(x, y); ctx.scale(scale, 1); ctx.rotate(angle); const segment = height / 7;
-  ctx.strokeStyle = depth % 2 ? '#0c2c29b0' : '#4b6d5555'; ctx.lineWidth = 11 - depth;
-  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -height); ctx.stroke();
-  for (let i = 1; i < 8; i++) {
-    const by = -i * segment; ctx.strokeStyle = '#82966b30'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(-7, by); ctx.lineTo(7, by); ctx.stroke();
-    const sign = i % 2 ? 1 : -1;
-    ctx.strokeStyle = '#173b2d'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, by); ctx.quadraticCurveTo(sign * 30, by - 10, sign * 85, by - 47); ctx.stroke();
-    for (let j = 0; j < 5; j++) {
-      const lx = sign * (20 + j * 14); const ly = by - 6 - j * 8;
-      ctx.fillStyle = depth > 2 ? '#28523c90' : '#0c2925'; ctx.beginPath(); ctx.moveTo(lx, ly);
-      ctx.quadraticCurveTo(lx + sign * 30, ly - 35, lx + sign * 48, ly - 41);
-      ctx.quadraticCurveTo(lx + sign * 24, ly - 5, lx, ly); ctx.fill();
-    }
+  const light = ctx.createRadialGradient(width * .55, height * .42, 20, width * .5, height * .45, width * .7);
+  light.addColorStop(0, '#ad733011'); light.addColorStop(.5, '#170a0720'); light.addColorStop(1, '#120805c4');
+  ctx.fillStyle = light; ctx.fillRect(0, 0, width, height);
+  // 两侧少量果汁印记承托街机主题，中央切割区保持清楚。
+  for (let drop = 0; drop < 22; drop++) {
+    const side = drop % 2 ? .96 : .035; const radius = 3 + drop % 5 * 3;
+    ellipse(ctx, width * side + Math.sin(drop * 2) * 38, height * ((drop * .137) % 1), radius, radius * .8, drop % 3 ? '#d9662620' : '#b7272428', drop);
   }
-  ctx.restore();
 }

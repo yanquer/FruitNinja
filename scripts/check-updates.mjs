@@ -58,7 +58,7 @@ for (const [name, launcher, options] of targets) {
     await first.goto(host.url + '/a/'); await ready(first);
     await sibling.goto(host.url + '/b/'); await ready(sibling);
     await first.bringToFront(); await first.getByText('禅意模式', { exact: true }).click();
-    await first.getByRole('button', { name: '即刻出鞘' }).click();
+    await first.getByRole('button', { name: '开始游戏' }).click();
     await first.getByRole('button', { name: '暂停游戏' }).click();
     await first.evaluate(() => { window.updateSentinel = 'keep-this-round'; });
     host.state.revision = 2;
@@ -76,7 +76,7 @@ for (const [name, launcher, options] of targets) {
     host.state.unavailable = true;
     for (const page of [first, sibling]) {
       await page.reload(); await ready(page);
-      await page.getByRole('button', { name: '即刻出鞘' }).click();
+      await page.getByRole('button', { name: '开始游戏' }).click();
       await page.getByRole('button', { name: '暂停游戏' }).click();
       await expect(page.getByRole('button', { name: '继续游戏' })).toBeVisible();
       assert.equal(await page.evaluate(async () => (await fetch('./uncached-network-probe')).status), 503);

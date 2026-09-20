@@ -13,6 +13,7 @@ for (const [name, launcher, options] of targets) {
     await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 15000 });
     const manifest = await page.evaluate(async () => (await fetch('./manifest.webmanifest')).json());
     assert.equal(manifest.icons.length, 2);
+    assert.equal(manifest.orientation, 'landscape', '安装配置必须声明横屏');
     const cached = await page.evaluate(async () => {
       const names = await caches.keys(); const urls = [];
       for (const name of names) { const cache = await caches.open(name); for (const request of await cache.keys()) urls.push(request.url); }
@@ -28,7 +29,7 @@ for (const [name, launcher, options] of targets) {
     await page.getByRole('radio', { name: /高级版/ }).check();
     await page.locator('#app[data-art="advanced"][aria-busy="false"]').waitFor();
     await page.reload(); await page.locator('#app[data-art="advanced"]').waitFor();
-    await page.getByRole('button', { name: '即刻出鞘' }).click();
+    await page.getByRole('button', { name: '开始游戏' }).click();
     await page.getByRole('button', { name: '暂停游戏' }).click(); await page.getByRole('button', { name: '继续游戏' }).waitFor();
     assert.deepEqual(errors, []);
     console.log(`${name}: offline reload, advanced art switch/restore, assets, manifest and play/pause passed; ${cached.length} cached resources`);

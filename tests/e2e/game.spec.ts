@@ -77,7 +77,7 @@ test('基础版默认选中，高级美术可选且其他设置正常保存', as
   await expect(page.locator('#setting-particles')).not.toBeChecked();
   expect(await page.evaluate((): boolean => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByRole('button', { name: '关闭', exact: true }).click();
-  await page.getByRole('button', { name: '即刻出鞘' }).click();
+  await page.getByRole('button', { name: '开始游戏' }).click();
   await expect(page.getByRole('button', { name: '暂停游戏' })).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -89,23 +89,25 @@ for (const style of ['basic', 'advanced'] as const) test(`${style} 美术下鼠�
     await expect(page.locator('#app')).toHaveAttribute('data-art', 'advanced');
     await page.getByRole('button', { name: '关闭', exact: true }).click();
   }
-  await page.getByText('禅意模式', { exact: true }).click(); await page.getByRole('button', { name: '即刻出鞘' }).click();
+  await page.getByText('禅意模式', { exact: true }).click(); await page.getByRole('button', { name: '开始游戏' }).click();
   const fruit = await flyingFruit(page);
   if (isMobile) await page.touchscreen.tap(fruit.x, fruit.y);
   else { await page.mouse.move(fruit.x - 60, fruit.y); await page.mouse.down(); await page.mouse.move(fruit.x + 60, fruit.y, { steps: 4 }); await page.mouse.up(); }
   await expect.poll(async (): Promise<number> => Number(await page.locator('#score').textContent())).toBeGreaterThanOrEqual(10);
   await page.getByRole('button', { name: '暂停游戏' }).click();
+  const closeBox = await page.getByRole('button', { name: '关闭', exact: true }).boundingBox();
+  expect(closeBox!.width).toBeGreaterThanOrEqual(44); expect(closeBox!.height).toBeGreaterThanOrEqual(44);
   const before = await page.locator('#round-limit').textContent(); await page.waitForTimeout(500);
   expect(await page.locator('#round-limit').textContent()).toBe(before);
   await page.getByRole('button', { name: '继续游戏' }).click(); await expect(page.getByRole('dialog')).not.toBeVisible();
   await page.getByRole('button', { name: '暂停游戏' }).click(); await page.getByRole('button', { name: '重新开始' }).click();
   await expect(page.locator('#score')).toHaveText('0');
   await page.getByRole('button', { name: '暂停游戏' }).click(); await page.getByRole('button', { name: '返回道场' }).click();
-  await expect(page.getByRole('button', { name: '即刻出鞘' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '开始游戏' })).toBeVisible();
 });
 
 test('计时结束显示结算并且只保存一次战绩', async ({ page }): Promise<void> => {
-  await openGame(page); await page.getByText('街机模式', { exact: true }).click(); await page.getByRole('button', { name: '即刻出鞘' }).click();
+  await openGame(page); await page.getByText('街机模式', { exact: true }).click(); await page.getByRole('button', { name: '开始游戏' }).click();
   await page.evaluate(async (): Promise<void> => {
     // 使用已验证状态机推进时钟，避免测试真实等待一分钟。
     const { game } = await import(document.querySelector<HTMLScriptElement>('script[src*="/src/main.ts"]')!.src); game.session.slice(); game.session.tick(60);
@@ -124,13 +126,13 @@ test('玩法、安装说明与窄屏横屏保留操作入口', async ({ page }):
   await page.getByRole('button', { name: '关闭', exact: true }).click(); await page.getByRole('button', { name: '安装游戏', exact: true }).click();
   await expect(page.getByRole('dialog')).toContainText('添加到主屏幕'); await page.getByRole('button', { name: '关闭', exact: true }).click();
   await page.setViewportSize({ width: 844, height: 390 });
-  await expect(page.getByRole('button', { name: '即刻出鞘' })).toBeInViewport();
+  await expect(page.getByRole('button', { name: '开始游戏' })).toBeInViewport();
   expect(await page.evaluate((): boolean => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
 test('截止前未抬手的连斩进入结算并持久化完整分数', async ({ page }): Promise<void> => {
   await openGame(page); await page.getByText('街机模式', { exact: true }).click();
-  await page.getByRole('button', { name: '即刻出鞘' }).click();
+  await page.getByRole('button', { name: '开始游戏' }).click();
   await page.evaluate(async (): Promise<void> => {
     const { game } = await import(document.querySelector<HTMLScriptElement>('script[src*="/src/main.ts"]')!.src);
     cancelAnimationFrame(game.frameId); game.session.elapsed = 59.99;
@@ -151,7 +153,7 @@ test('截止前未抬手的连斩进入结算并持久化完整分数', async ({
 test('旧标签页修改设置不覆盖另一页的新战绩', async ({ page, context }): Promise<void> => {
   await openGame(page); const other = await context.newPage(); await openGame(other);
   await page.bringToFront(); await page.getByText('街机模式', { exact: true }).click();
-  await page.getByRole('button', { name: '即刻出鞘' }).click();
+  await page.getByRole('button', { name: '开始游戏' }).click();
   await page.evaluate(async (): Promise<void> => {
     const { game } = await import(document.querySelector<HTMLScriptElement>('script[src*="/src/main.ts"]')!.src);
     game.session.slice(); game.session.tick(60);
@@ -218,13 +220,66 @@ test('旧存档迁移且存储失败恢复后保留每一局', async ({ page }):
   await expect(page.getByRole('dialog')).toContainText('18 枚水果');
 });
 
-test('窄短屏完整展示底部入口且不与开局控件重叠', async ({ page }): Promise<void> => {
-  await page.setViewportSize({ width: 320, height: 568 }); await openGame(page);
+test('横屏手机完整展示入口，模式和开始按钮不与底栏重叠', async ({ page }): Promise<void> => {
+  await page.setViewportSize({ width: 568, height: 320 }); await openGame(page);
   for (const selector of ['#records', '#help', '#install', '#start']) {
+    await expect(page.locator(selector)).toBeInViewport();
     const box = await page.locator(selector).boundingBox();
-    expect(box).not.toBeNull(); expect(box!.y + box!.height).toBeLessThanOrEqual(568);
+    expect(box!.y + box!.height).toBeLessThanOrEqual(320);
   }
   const controls = await page.locator('.menu-controls').boundingBox();
   const footer = await page.locator('.menu-bottom').boundingBox();
   expect(controls!.y + controls!.height).toBeLessThanOrEqual(footer!.y);
+  await page.getByRole('button', { name: '开始游戏' }).click();
+  await page.getByRole('button', { name: '暂停游戏' }).click();
+  const dialogBox = await page.locator('#dialog').boundingBox();
+  for (const selector of ['#resume', '#restart', '#return']) {
+    const actionBox = await page.locator(selector).boundingBox();
+    expect(actionBox!.y + actionBox!.height).toBeLessThanOrEqual(dialogBox!.y + dialogBox!.height);
+  }
+  expect(await page.evaluate((): boolean => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test('竖屏展示方向引导且不能关闭，横屏后可正常开局', async ({ page }): Promise<void> => {
+  await page.setViewportSize({ width: 390, height: 844 }); await page.goto('/');
+  const gate = page.locator('#orientation-gate');
+  await expect(gate).toBeVisible();
+  await expect(gate.getByRole('heading')).toHaveText('横过来，开切！');
+  await page.keyboard.press('Escape'); await expect(gate).toBeVisible();
+  await page.keyboard.press('Space');
+  await expect(page.locator('#hud')).toBeHidden();
+  await page.setViewportSize({ width: 844, height: 390 }); await expect(gate).not.toBeVisible();
+  await page.getByRole('button', { name: '开始游戏' }).click();
+  await expect(page.locator('#hud')).toBeVisible();
+});
+
+test('对局旋转至竖屏自动暂停，横屏后主动继续且不丢分', async ({ page }): Promise<void> => {
+  await openGame(page); await page.getByText('禅意模式', { exact: true }).click();
+  await page.getByRole('button', { name: '开始游戏' }).click();
+  await page.evaluate(async (): Promise<void> => {
+    const { game } = await import(document.querySelector<HTMLScriptElement>('script[src*="/src/main.ts"]')!.src);
+    game.session.slice();
+  });
+  await expect(page.locator('#score')).toHaveText('10');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator('#orientation-gate')).toBeVisible();
+  const time = await page.locator('#round-limit').textContent(); await page.waitForTimeout(500);
+  expect(await page.locator('#round-limit').textContent()).toBe(time);
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect(page.locator('#orientation-gate')).not.toBeVisible();
+  await expect(page.getByRole('button', { name: '继续游戏' })).toBeVisible();
+  await page.getByRole('button', { name: '继续游戏' }).click();
+  await expect(page.locator('#dialog')).not.toBeVisible(); await expect(page.locator('#score')).toHaveText('10');
+});
+
+
+test('水果入口支持点击和方向键选择，减少动态时布局稳定', async ({ page }): Promise<void> => {
+  await page.emulateMedia({ reducedMotion: 'reduce' }); await openGame(page);
+  await page.locator('[data-fruit="orange"]').click();
+  await expect(page.getByRole('radio', { name: /街机模式/ })).toBeChecked();
+  await page.getByRole('radio', { name: /街机模式/ }).focus(); await page.keyboard.press('ArrowRight');
+  await expect(page.getByRole('radio', { name: /禅意模式/ })).toBeChecked();
+  await expect(page.locator('#mode-description')).toContainText('90 秒');
+  await page.getByRole('button', { name: '开始游戏' }).click();
+  await expect(page.locator('#round-mode')).toHaveText('禅意模式');
 });

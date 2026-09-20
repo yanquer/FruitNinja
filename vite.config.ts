@@ -13,9 +13,9 @@ export default defineConfig({
     includeManifestIcons: false,
     manifest: {
       name: '果切道场 · 单机切水果', short_name: '果切道场', lang: 'zh-CN',
-      description: '月下挥刀，鲜果四溅。随时开局的原创单机切水果游戏。',
-      theme_color: '#102d2a', background_color: '#102d2a', display: 'standalone',
-      orientation: 'any', start_url: './', scope: './',
+      description: '横屏挥刀，鲜果四溅。随时开局的原创单机切水果游戏。',
+      theme_color: '#29170f', background_color: '#29170f', display: 'standalone',
+      orientation: 'landscape', start_url: './', scope: './',
       icons: [
         { src: 'assets/icon-192.png', sizes: '192x192', type: 'image/png' },
         { src: 'assets/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' },

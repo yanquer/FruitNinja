@@ -246,17 +246,10 @@ export class GameEngine {
 
   /** 绘制标题界面的原创水果构图，减少动态偏好下保持静止。 */
   private drawMenu(): void {
-    const small = this.width < 700; const landscape = this.height < 520; const time = this.reducedMotion ? 0 : this.clock;
-    const positions: [FruitKind, number, number, number, number, boolean][] = landscape ? [
-      ['watermelon', 0.04, 0.67, 52, -0.45, true], ['orange', 0.95, 0.58, 42, 0.3, false],
-      ['kiwi', 0.48, 0.17, 33, -0.6, true], ['apple', 0.2, 0.15, 31, -0.25, false],
-    ] : small ? [
-      ['watermelon', 0.015, 0.19, 36, -0.45, true], ['orange', 0.985, 0.35, 30, 0.3, false],
-      ['kiwi', 0.91, 0.12, 25, -0.6, true], ['plum', 0.06, 0.47, 26, 0.2, false],
-    ] : [
-      ['watermelon', 0.18, 0.42, 90, -0.42, true], ['orange', 0.83, 0.43, 69, 0.3, false],
-      ['kiwi', 0.76, 0.22, 43, -0.65, true], ['apple', 0.24, 0.2, 44, -0.25, false],
-      ['plum', 0.1, 0.67, 36, 0.2, false], ['watermelon', 0.91, 0.68, 39, 0.45, false],
+    const time = this.reducedMotion ? 0 : this.clock;
+    const positions: [FruitKind, number, number, number, number, boolean][] = [
+      ['watermelon', 0.01, 0.73, 90, -0.45, true], ['orange', 0.98, 0.3, 62, 0.3, false],
+      ['plum', 0.37, 0.91, 42, -0.6, false], ['apple', 0.39, 0.11, 43, -0.25, false],
     ];
     for (let i = 0; i < positions.length; i++) {
       const [kind, x, y, radius, rotation, cut] = positions[i];

@@ -6,6 +6,8 @@ import { MODES, type Mode } from './game/rules';
 import type { Session, GameResult } from './game/session';
 import { readSave, updateSave, type ArtStyle, type SaveData } from './storage';
 import { icon } from './icons';
+import { fruitSprite } from './game/art';
+import type { FruitKind } from './game/rules';
 
 const save = readSave();
 let selectedMode: Mode = 'classic';
@@ -18,6 +20,7 @@ let artRequest = 0;
 let artStatus = '切换后立即生效，不影响玩法与战绩。';
 let installPrompt: InstallPrompt | null = null;
 interface InstallPrompt extends Event { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> }
+const portrait = matchMedia('(orientation: portrait)');
 const app = document.querySelector<HTMLDivElement>('#app')!;
 app.innerHTML = `
   <main class="dojo" aria-label="果切道场游戏">
@@ -33,18 +36,18 @@ app.innerHTML = `
     </header>
     <section id="menu" class="menu" aria-label="游戏主菜单">
       <div class="title-group">
-        <div class="title-line"><h1>果切道场</h1><span class="seal" aria-hidden="true">鲜果<br>现切</span></div>
+        <div class="title-line"><h1 aria-label="果切道场"><span>果切</span><span>道场</span></h1></div>
         <p class="tagline">一刀，切开好心情。</p>
-        <p class="intro">放下琐事，指尖出鞘。<span>来一场痛快淋漓的鲜果练习。</span></p>
       </div>
       <div class="menu-controls">
+        <p class="choose-mode">选个模式，痛快开切</p>
         <div class="mode-picker" role="radiogroup" aria-label="选择游戏模式">
-          ${modeOption('classic', 'blade', '三次机会 · 挑战极限')}
-          ${modeOption('arcade', 'clock', '60 秒 · 连斩冲分')}
-          ${modeOption('zen', 'leaf', '90 秒 · 只管尽兴')}
+          ${modeOption('classic', 'watermelon', '三次机会 · 挑战极限')}
+          ${modeOption('arcade', 'orange', '60 秒 · 连斩冲分')}
+          ${modeOption('zen', 'kiwi', '90 秒 · 只管尽兴')}
         </div>
         <p class="mode-description" id="mode-description">${MODES.classic.description}</p>
-        <button class="start-button" id="start">${icon('blade')}<span>即刻出鞘</span>${icon('arrow')}</button>
+        <button class="start-button" id="start">${icon('blade')}<span>开始游戏</span>${icon('arrow')}</button>
         <p class="input-hint"><span class="mouse-shape" aria-hidden="true"></span><span class="desktop-hint">按住鼠标划动</span><span class="touch-hint">手指划过水果</span><span class="hint-dot">·</span>一刀切中 3 枚，触发连斩</p>
       </div>
       <div class="menu-bottom">
@@ -61,7 +64,14 @@ app.innerHTML = `
     </section>
     <dialog id="dialog" aria-labelledby="dialog-title"><div id="dialog-content"></div></dialog>
     <div id="toast" class="toast" role="status" hidden></div>
-  </main>`;
+  </main>
+  <dialog id="orientation-gate" aria-labelledby="orientation-title" aria-describedby="orientation-description">
+    <div class="rotate-device" aria-hidden="true">${icon('expand')}</div>
+    <h2 id="orientation-title">横过来，开切！</h2>
+    <p id="orientation-description">旋转设备至横屏，留出痛快挥刀的空间。</p>
+    <button class="primary-action" id="rotate-fullscreen">${icon('expand')}尝试全屏横屏</button>
+    <small>若未自动旋转，请关闭设备的方向锁定后横持。</small>
+  </dialog>`;
 const canvas = element<HTMLCanvasElement>('#game');
 const dialog = element<HTMLDialogElement>('#dialog');
 export const game = new GameEngine(canvas, save.settings, { update: updateHud, end: showResult, pause: showPause });
@@ -75,12 +85,16 @@ function element<T extends HTMLElement = HTMLElement>(selector: string): T {
 }
 
 /** 创建带原生单选语义的模式入口，支持键盘方向键切换。 */
-function modeOption(mode: Mode, symbol: string, detail: string): string {
-  return `<label class="mode-option"><input type="radio" name="mode" value="${mode}" ${mode === 'classic' ? 'checked' : ''}><span class="mode-content">${icon(symbol)}<span><strong>${MODES[mode].name}</strong><small>${detail}</small></span><span class="radio-dot"></span></span></label>`;
+function modeOption(mode: Mode, fruit: FruitKind, detail: string): string {
+  return `<label class="mode-option"><input type="radio" name="mode" value="${mode}" ${mode === 'classic' ? 'checked' : ''}><span class="mode-content"><span class="mode-fruit"><canvas data-fruit="${fruit}" width="256" height="256" aria-hidden="true"></canvas><span class="mode-check" aria-hidden="true">${icon('check')}</span></span><span><strong>${MODES[mode].name}</strong><small>${detail}</small></span><span class="radio-dot"></span></span></label>`;
 }
 
 /** 绑定应用级事件，游戏输入由引擎单独处理。 */
 function bindEvents(): void {
+  paintModeFruit(); syncOrientation();
+  portrait.addEventListener('change', syncOrientation);
+  element('#orientation-gate').addEventListener('cancel', (event: Event): void => event.preventDefault());
+  element('#rotate-fullscreen').addEventListener('click', (): void => { void toggleFullscreen(); });
   element('#start').addEventListener('click', startGame);
   element('#pause').addEventListener('click', (): void => { game.pause(); showPause(); });
   element('#settings').addEventListener('click', showSettings);
@@ -115,6 +129,7 @@ function bindEvents(): void {
 
 /** 切换主菜单为游戏画布，并将焦点交给游戏区域。 */
 function startGame(): void {
+  if (portrait.matches) { syncOrientation(); return; }
   if (dialog.open) dialog.close(); modalKind = '';
   element('#menu').hidden = true; element('#hud').hidden = false; app.classList.add('is-playing');
   game.start(selectedMode); canvas.focus({ preventScroll: true });
@@ -205,7 +220,7 @@ function showSettings(): void {
 /** 使用原生单选组区分两个美术版本，并保留当前选中项。 */
 function artOptions(): string {
   const advanced = save.settings.art === 'advanced';
-  return `<fieldset class="art-settings"><legend>美术版本</legend><div class="art-options"><label class="art-option"><input type="radio" name="art-style" value="basic" ${advanced ? '' : 'checked'}><span><strong>基础版</strong><small>原版竹林 · 轻量绘制</small></span></label><label class="art-option"><input type="radio" name="art-style" value="advanced" ${advanced ? 'checked' : ''}><span><strong>高级版</strong><small>细腻鲜果 · 月下竹林</small></span></label></div><p id="art-status" class="art-status" role="status">${artStatus}</p></fieldset>`;
+  return `<fieldset class="art-settings"><legend>美术版本</legend><div class="art-options"><label class="art-option"><input type="radio" name="art-style" value="basic" ${advanced ? '' : 'checked'}><span><strong>基础版</strong><small>经典木板 · 轻量绘制</small></span></label><label class="art-option"><input type="radio" name="art-style" value="advanced" ${advanced ? 'checked' : ''}><span><strong>高级版</strong><small>细腻鲜果 · 月下竹林</small></span></label></div><p id="art-status" class="art-status" role="status">${artStatus}</p></fieldset>`;
 }
 
 /** 同步美术与加载反馈，快速切换时忽略旧请求，失败后恢复基础版并允许重试。 */
@@ -226,7 +241,7 @@ async function syncArt(): Promise<void> {
     toast(artStatus);
     void persist((latest: SaveData): void => { latest.settings.art = 'basic'; });
   }
-  updateArtStatus();
+  paintModeFruit(); updateArtStatus();
 }
 
 /** 更新仍然打开的设置反馈，不重建浮层或打断键盘焦点。 */
@@ -263,13 +278,34 @@ async function installGame(): Promise<void> {
   openDialog('install', `${dialogHeader('把道场，装进口袋')}<p class="dialog-description">安装后可从桌面或主屏幕直接打开。</p><div class="install-instructions"><p><strong>iPhone / iPad</strong><span>在 Safari 打开游戏，点“分享” → “添加到主屏幕”。</span></p><p><strong>Android / Windows / Mac</strong><span>使用 Chrome 或 Edge，打开浏览器菜单，选择“安装”或“将网页安装为应用”。Mac Safari 可选择“文件” → “添加到程序坞”。</span></p></div><p class="storage-note">首次加载完成并提示“离线就绪”后可断网游玩。安装需要 HTTPS 或本机 localhost 环境。</p>`);
 }
 
-/** 请求全屏，在不支持的平台上提供明确反馈。 */
+/** 竖屏时阻止开局并冻结已有对局，横屏后由玩家主动继续。 */
+function syncOrientation(): void {
+  const gate = element<HTMLDialogElement>('#orientation-gate');
+  if (portrait.matches) {
+    if (game.session.phase === 'playing') { game.pause(); showPause(); }
+    if (!gate.open) gate.showModal();
+  } else if (gate.open) gate.close();
+}
+
+/** 复用游戏水果缓存绘制模式入口，避免额外素材下载与重复美术实现。 */
+function paintModeFruit(): void {
+  document.querySelectorAll<HTMLCanvasElement>('[data-fruit]').forEach((target: HTMLCanvasElement): void => {
+    const ctx = target.getContext('2d')!; ctx.clearRect(0, 0, 256, 256);
+    ctx.drawImage(fruitSprite(target.dataset.fruit as FruitKind, true, requestedArt), 0, 0, 256, 256);
+  });
+}
+
+/** 请求全屏并在支持的平台锁定横向；不支持锁定时保留手动旋转入口。 */
 async function toggleFullscreen(): Promise<void> {
   try {
-    if (document.fullscreenElement) await document.exitFullscreen();
-    else if (document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen();
-    else toast('此浏览器不支持全屏，可添加到主屏幕后打开。');
-  } catch (error) { console.warn('[fullscreen] Fullscreen request failed.', error); toast('无法进入全屏，请使用浏览器的全屏功能。'); }
+    if (document.fullscreenElement && !portrait.matches) { await document.exitFullscreen(); return; }
+    if (!document.fullscreenElement && document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen();
+    const orientation = screen.orientation as ScreenOrientation & { lock?: (value: string) => Promise<void> };
+    if (orientation?.lock) {
+      try { await orientation.lock('landscape'); }
+      catch (error: unknown) { console.info('[orientation] Landscape lock unavailable; rotate the device manually.', error); }
+    } else if (!document.fullscreenElement) toast('请横持设备；此浏览器可通过添加到主屏幕获得更完整的游戏空间。');
+  } catch (error: unknown) { console.warn('[fullscreen] Fullscreen request failed.', error); toast('无法进入全屏，请横持设备或使用浏览器的全屏功能。'); }
 }
 
 /** 同步音效按钮、可访问状态与游戏音频配置。 */
@@ -305,4 +341,4 @@ registerSW({
   onOfflineReady(): void { element('#offline-status').textContent = '离线就绪 · 放心畅玩'; },
   onRegisterError(error: unknown): void { console.warn('[offline] Offline registration failed.', error); },
 });
-if (import.meta.hot) import.meta.hot.dispose((): void => game.destroy());
+if (import.meta.hot) import.meta.hot.dispose((): void => { game.destroy(); portrait.removeEventListener('change', syncOrientation); });

@@ -1,175 +1,175 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-09-18T06:44:12.328802+00:00",
+  "generatedAt": "2026-09-19T11:54:11.125464+00:00",
   "title": "Design System: 果切道场",
   "extensions": {
     "colorMeta": {
       "accent": {
         "role": "primary",
-        "displayName": "嫩叶青",
+        "displayName": "暖金",
         "tonalRamp": [
-          "oklch(15.00% 0.0977 122.55)",
-          "oklch(26.43% 0.0977 122.55)",
-          "oklch(37.86% 0.0977 122.55)",
-          "oklch(49.29% 0.0977 122.55)",
-          "oklch(60.71% 0.0977 122.55)",
-          "oklch(72.14% 0.0977 122.55)",
-          "oklch(83.57% 0.0977 122.55)",
-          "oklch(95.00% 0.0977 122.55)"
+          "oklch(15.00% 0.1346 84.92)",
+          "oklch(26.43% 0.1346 84.92)",
+          "oklch(37.86% 0.1346 84.92)",
+          "oklch(49.29% 0.1346 84.92)",
+          "oklch(60.71% 0.1346 84.92)",
+          "oklch(72.14% 0.1346 84.92)",
+          "oklch(83.57% 0.1346 84.92)",
+          "oklch(95.00% 0.1346 84.92)"
         ]
       },
       "ink": {
         "role": "neutral",
-        "displayName": "月白",
+        "displayName": "奶油白",
         "tonalRamp": [
-          "oklch(15.00% 0.0280 98.07)",
-          "oklch(26.43% 0.0280 98.07)",
-          "oklch(37.86% 0.0280 98.07)",
-          "oklch(49.29% 0.0280 98.07)",
-          "oklch(60.71% 0.0280 98.07)",
-          "oklch(72.14% 0.0280 98.07)",
-          "oklch(83.57% 0.0280 98.07)",
-          "oklch(95.00% 0.0280 98.07)"
+          "oklch(15.00% 0.0436 85.24)",
+          "oklch(26.43% 0.0436 85.24)",
+          "oklch(37.86% 0.0436 85.24)",
+          "oklch(49.29% 0.0436 85.24)",
+          "oklch(60.71% 0.0436 85.24)",
+          "oklch(72.14% 0.0436 85.24)",
+          "oklch(83.57% 0.0436 85.24)",
+          "oklch(95.00% 0.0436 85.24)"
         ]
       },
       "muted": {
         "role": "neutral",
-        "displayName": "竹雾灰绿",
+        "displayName": "浅木米",
         "tonalRamp": [
-          "oklch(15.00% 0.0286 150.33)",
-          "oklch(26.43% 0.0286 150.33)",
-          "oklch(37.86% 0.0286 150.33)",
-          "oklch(49.29% 0.0286 150.33)",
-          "oklch(60.71% 0.0286 150.33)",
-          "oklch(72.14% 0.0286 150.33)",
-          "oklch(83.57% 0.0286 150.33)",
-          "oklch(95.00% 0.0286 150.33)"
+          "oklch(15.00% 0.0503 76.03)",
+          "oklch(26.43% 0.0503 76.03)",
+          "oklch(37.86% 0.0503 76.03)",
+          "oklch(49.29% 0.0503 76.03)",
+          "oklch(60.71% 0.0503 76.03)",
+          "oklch(72.14% 0.0503 76.03)",
+          "oklch(83.57% 0.0503 76.03)",
+          "oklch(95.00% 0.0503 76.03)"
         ]
       },
       "background": {
         "role": "neutral",
-        "displayName": "竹夜",
+        "displayName": "深木棕",
         "tonalRamp": [
-          "oklch(15.00% 0.0353 186.32)",
-          "oklch(26.43% 0.0353 186.32)",
-          "oklch(37.86% 0.0353 186.32)",
-          "oklch(49.29% 0.0353 186.32)",
-          "oklch(60.71% 0.0353 186.32)",
-          "oklch(72.14% 0.0353 186.32)",
-          "oklch(83.57% 0.0353 186.32)",
-          "oklch(95.00% 0.0353 186.32)"
+          "oklch(15.00% 0.0329 44.62)",
+          "oklch(26.43% 0.0329 44.62)",
+          "oklch(37.86% 0.0329 44.62)",
+          "oklch(49.29% 0.0329 44.62)",
+          "oklch(60.71% 0.0329 44.62)",
+          "oklch(72.14% 0.0329 44.62)",
+          "oklch(83.57% 0.0329 44.62)",
+          "oklch(95.00% 0.0329 44.62)"
         ]
       },
       "panel": {
         "role": "neutral",
-        "displayName": "深竹面",
+        "displayName": "木质浮层",
         "tonalRamp": [
-          "oklch(15.00% 0.0438 181.36)",
-          "oklch(26.43% 0.0438 181.36)",
-          "oklch(37.86% 0.0438 181.36)",
-          "oklch(49.29% 0.0438 181.36)",
-          "oklch(60.71% 0.0438 181.36)",
-          "oklch(72.14% 0.0438 181.36)",
-          "oklch(83.57% 0.0438 181.36)",
-          "oklch(95.00% 0.0438 181.36)"
+          "oklch(15.00% 0.0369 46.24)",
+          "oklch(26.43% 0.0369 46.24)",
+          "oklch(37.86% 0.0369 46.24)",
+          "oklch(49.29% 0.0369 46.24)",
+          "oklch(60.71% 0.0369 46.24)",
+          "oklch(72.14% 0.0369 46.24)",
+          "oklch(83.57% 0.0369 46.24)",
+          "oklch(95.00% 0.0369 46.24)"
         ]
       },
       "line": {
         "role": "neutral",
-        "displayName": "薄竹线",
+        "displayName": "木纹分隔",
         "tonalRamp": [
-          "oklch(15.00% 0.0568 141.85)",
-          "oklch(26.43% 0.0568 141.85)",
-          "oklch(37.86% 0.0568 141.85)",
-          "oklch(49.29% 0.0568 141.85)",
-          "oklch(60.71% 0.0568 141.85)",
-          "oklch(72.14% 0.0568 141.85)",
-          "oklch(83.57% 0.0568 141.85)",
-          "oklch(95.00% 0.0568 141.85)"
+          "oklch(15.00% 0.0827 72.61)",
+          "oklch(26.43% 0.0827 72.61)",
+          "oklch(37.86% 0.0827 72.61)",
+          "oklch(49.29% 0.0827 72.61)",
+          "oklch(60.71% 0.0827 72.61)",
+          "oklch(72.14% 0.0827 72.61)",
+          "oklch(83.57% 0.0827 72.61)",
+          "oklch(95.00% 0.0827 72.61)"
         ]
       },
       "action-ink": {
-        "role": "primary",
-        "displayName": "深叶字色",
+        "role": "neutral",
+        "displayName": "操作深棕字",
         "tonalRamp": [
-          "oklch(15.00% 0.0466 156.94)",
-          "oklch(26.43% 0.0466 156.94)",
-          "oklch(37.86% 0.0466 156.94)",
-          "oklch(49.29% 0.0466 156.94)",
-          "oklch(60.71% 0.0466 156.94)",
-          "oklch(72.14% 0.0466 156.94)",
-          "oklch(83.57% 0.0466 156.94)",
-          "oklch(95.00% 0.0466 156.94)"
+          "oklch(15.00% 0.0468 58.41)",
+          "oklch(26.43% 0.0468 58.41)",
+          "oklch(37.86% 0.0468 58.41)",
+          "oklch(49.29% 0.0468 58.41)",
+          "oklch(60.71% 0.0468 58.41)",
+          "oklch(72.14% 0.0468 58.41)",
+          "oklch(83.57% 0.0468 58.41)",
+          "oklch(95.00% 0.0468 58.41)"
         ]
       },
       "start-hover": {
         "role": "primary",
-        "displayName": "开局悬停",
+        "displayName": "开局浅金",
         "tonalRamp": [
-          "oklch(15.00% 0.0747 120.79)",
-          "oklch(26.43% 0.0747 120.79)",
-          "oklch(37.86% 0.0747 120.79)",
-          "oklch(49.29% 0.0747 120.79)",
-          "oklch(60.71% 0.0747 120.79)",
-          "oklch(72.14% 0.0747 120.79)",
-          "oklch(83.57% 0.0747 120.79)",
-          "oklch(95.00% 0.0747 120.79)"
+          "oklch(15.00% 0.1132 90.09)",
+          "oklch(26.43% 0.1132 90.09)",
+          "oklch(37.86% 0.1132 90.09)",
+          "oklch(49.29% 0.1132 90.09)",
+          "oklch(60.71% 0.1132 90.09)",
+          "oklch(72.14% 0.1132 90.09)",
+          "oklch(83.57% 0.1132 90.09)",
+          "oklch(95.00% 0.1132 90.09)"
         ]
       },
       "primary-hover": {
         "role": "primary",
-        "displayName": "浮层主操作悬停",
+        "displayName": "浮层浅金",
         "tonalRamp": [
-          "oklch(15.00% 0.0748 120.80)",
-          "oklch(26.43% 0.0748 120.80)",
-          "oklch(37.86% 0.0748 120.80)",
-          "oklch(49.29% 0.0748 120.80)",
-          "oklch(60.71% 0.0748 120.80)",
-          "oklch(72.14% 0.0748 120.80)",
-          "oklch(83.57% 0.0748 120.80)",
-          "oklch(95.00% 0.0748 120.80)"
+          "oklch(15.00% 0.1181 90.96)",
+          "oklch(26.43% 0.1181 90.96)",
+          "oklch(37.86% 0.1181 90.96)",
+          "oklch(49.29% 0.1181 90.96)",
+          "oklch(60.71% 0.1181 90.96)",
+          "oklch(72.14% 0.1181 90.96)",
+          "oklch(83.57% 0.1181 90.96)",
+          "oklch(95.00% 0.1181 90.96)"
         ]
       },
       "warning": {
         "role": "secondary",
-        "displayName": "暖杏警示",
+        "displayName": "暖橘警示",
         "tonalRamp": [
-          "oklch(15.00% 0.0983 38.52)",
-          "oklch(26.43% 0.0983 38.52)",
-          "oklch(37.86% 0.0983 38.52)",
-          "oklch(49.29% 0.0983 38.52)",
-          "oklch(60.71% 0.0983 38.52)",
-          "oklch(72.14% 0.0983 38.52)",
-          "oklch(83.57% 0.0983 38.52)",
-          "oklch(95.00% 0.0983 38.52)"
+          "oklch(15.00% 0.1251 41.22)",
+          "oklch(26.43% 0.1251 41.22)",
+          "oklch(37.86% 0.1251 41.22)",
+          "oklch(49.29% 0.1251 41.22)",
+          "oklch(60.71% 0.1251 41.22)",
+          "oklch(72.14% 0.1251 41.22)",
+          "oklch(83.57% 0.1251 41.22)",
+          "oklch(95.00% 0.1251 41.22)"
         ]
       },
       "switch-off": {
         "role": "neutral",
-        "displayName": "开关灰绿",
+        "displayName": "开关灰棕",
         "tonalRamp": [
-          "oklch(15.00% 0.0433 157.48)",
-          "oklch(26.43% 0.0433 157.48)",
-          "oklch(37.86% 0.0433 157.48)",
-          "oklch(49.29% 0.0433 157.48)",
-          "oklch(60.71% 0.0433 157.48)",
-          "oklch(72.14% 0.0433 157.48)",
-          "oklch(83.57% 0.0433 157.48)",
-          "oklch(95.00% 0.0433 157.48)"
+          "oklch(15.00% 0.0383 68.33)",
+          "oklch(26.43% 0.0383 68.33)",
+          "oklch(37.86% 0.0383 68.33)",
+          "oklch(49.29% 0.0383 68.33)",
+          "oklch(60.71% 0.0383 68.33)",
+          "oklch(72.14% 0.0383 68.33)",
+          "oklch(83.57% 0.0383 68.33)",
+          "oklch(95.00% 0.0383 68.33)"
         ]
       },
       "switch-on": {
         "role": "neutral",
-        "displayName": "开关嫩绿",
+        "displayName": "开关金",
         "tonalRamp": [
-          "oklch(15.00% 0.1071 128.95)",
-          "oklch(26.43% 0.1071 128.95)",
-          "oklch(37.86% 0.1071 128.95)",
-          "oklch(49.29% 0.1071 128.95)",
-          "oklch(60.71% 0.1071 128.95)",
-          "oklch(72.14% 0.1071 128.95)",
-          "oklch(83.57% 0.1071 128.95)",
-          "oklch(95.00% 0.1071 128.95)"
+          "oklch(15.00% 0.1350 84.43)",
+          "oklch(26.43% 0.1350 84.43)",
+          "oklch(37.86% 0.1350 84.43)",
+          "oklch(49.29% 0.1350 84.43)",
+          "oklch(60.71% 0.1350 84.43)",
+          "oklch(72.14% 0.1350 84.43)",
+          "oklch(83.57% 0.1350 84.43)",
+          "oklch(95.00% 0.1350 84.43)"
         ]
       },
       "watermelon-flesh": {
@@ -227,12 +227,54 @@
           "oklch(83.57% 0.1261 306.60)",
           "oklch(95.00% 0.1261 306.60)"
         ]
+      },
+      "start": {
+        "displayName": "开局金",
+        "role": "primary",
+        "tonalRamp": [
+          "oklch(15.00% 0.1350 84.43)",
+          "oklch(26.43% 0.1350 84.43)",
+          "oklch(37.86% 0.1350 84.43)",
+          "oklch(49.29% 0.1350 84.43)",
+          "oklch(60.71% 0.1350 84.43)",
+          "oklch(72.14% 0.1350 84.43)",
+          "oklch(83.57% 0.1350 84.43)",
+          "oklch(95.00% 0.1350 84.43)"
+        ]
+      },
+      "start-ink": {
+        "displayName": "开局深棕字",
+        "role": "neutral",
+        "tonalRamp": [
+          "oklch(15.00% 0.0555 55.52)",
+          "oklch(26.43% 0.0555 55.52)",
+          "oklch(37.86% 0.0555 55.52)",
+          "oklch(49.29% 0.0555 55.52)",
+          "oklch(60.71% 0.0555 55.52)",
+          "oklch(72.14% 0.0555 55.52)",
+          "oklch(83.57% 0.0555 55.52)",
+          "oklch(95.00% 0.0555 55.52)"
+        ]
+      },
+      "title-gold": {
+        "displayName": "标题金",
+        "role": "primary",
+        "tonalRamp": [
+          "oklch(15.00% 0.1424 83.76)",
+          "oklch(26.43% 0.1424 83.76)",
+          "oklch(37.86% 0.1424 83.76)",
+          "oklch(49.29% 0.1424 83.76)",
+          "oklch(60.71% 0.1424 83.76)",
+          "oklch(72.14% 0.1424 83.76)",
+          "oklch(83.57% 0.1424 83.76)",
+          "oklch(95.00% 0.1424 83.76)"
+        ]
       }
     },
     "typographyMeta": {
       "display": {
         "displayName": "书写标题",
-        "purpose": "仅品牌大标题；自托管 Ma Shan Zheng，CSS 名 Dojo。"
+        "purpose": "品牌大标题和竖屏引导；自托管 Ma Shan Zheng，CSS 名 Dojo。"
       },
       "headline": {
         "displayName": "浮层标题",
@@ -240,7 +282,7 @@
       },
       "title": {
         "displayName": "模式名称",
-        "purpose": "三种模式标签，选中时提高字重。"
+        "purpose": "三种模式名称，粗体，选中时变金色。"
       },
       "body": {
         "displayName": "正文",
@@ -256,87 +298,78 @@
       },
       "result-score": {
         "displayName": "结算分数",
-        "purpose": "结算和暂停中央数字。"
+        "purpose": "结算和暂停中央数字；短横屏为 46px，高度 ≤ 370px 横屏的暂停分数为 36px，并与标签横排居中。"
       }
     },
     "shadows": [
       {
         "name": "start",
-        "value": "0 10px 32px #061f2040",
-        "purpose": "开局按钮静止。"
-      },
-      {
-        "name": "start-hover",
-        "value": "0 13px 38px #061f2060",
-        "purpose": "开局按钮悬停。"
+        "value": "0 7px 18px #1e0c0780, inset 0 -4px 0 #d89536",
+        "purpose": "开局按钮的柔和落影与内侧下沿。"
       },
       {
         "name": "dialog",
-        "value": "0 24px 80px #001b1b80",
-        "purpose": "模态浮层。"
+        "value": "0 24px 80px #12090399",
+        "purpose": "原生模态浮层。"
       },
       {
         "name": "toast",
-        "value": "0 8px 24px #021d1944",
-        "purpose": "底部操作反馈。"
+        "value": "0 8px 24px #160b0844",
+        "purpose": "操作反馈。"
       },
       {
-        "name": "display-text",
-        "value": "0 8px 28px #07292544",
-        "purpose": "标题文字阴影。"
+        "name": "mode-fruit",
+        "value": "drop-shadow(0 10px 7px #16090280)",
+        "purpose": "模式入口 Canvas 水果的滤镜投影。"
       }
     ],
     "motion": [
       {
         "name": "control-transition",
-        "value": "background .2s, color .2s, transform .2s",
-        "purpose": "按钮交互；减少动态偏好下禁用。"
+        "value": "background .18s, transform .18s",
+        "purpose": "普通按钮状态过渡。"
       },
       {
-        "name": "tip-in",
-        "value": ".5s ease-out",
-        "purpose": "提示由透明度 .3 与 translateY(8px) 进入正常状态。"
+        "name": "mode-transition",
+        "value": "transform .2s, border-color .2s",
+        "purpose": "模式水果悬停与选中。"
       },
       {
         "name": "blade-trail",
         "value": "0.16s",
-        "purpose": "游戏刀光生命衰减。"
+        "purpose": "浅绿与奶白刀光衰减。"
       },
       {
         "name": "menu-float",
         "value": "sin(time * 0.7 + i * 1.5) * 7px",
-        "purpose": "装饰水果漂浮；减少动态偏好将 time 置零。"
+        "purpose": "边缘装饰水果漂浮；减少动态偏好时静止。"
       },
       {
         "name": "reduced-motion",
         "value": "prefers-reduced-motion: reduce",
-        "purpose": "CSS 动画和过渡关闭，装饰静止，粒子 18 降至 5，不绘制炸弹闪光，保留物理运动。"
+        "purpose": "停用 CSS 过渡、装饰漂浮和炸弹闪光，粒子 18 降至 5，保留物理运动。"
       }
     ],
     "breakpoints": [
       {
-        "name": "tall-desktop",
-        "value": "(min-height:900px) and (min-width:701px)"
-      },
-      {
-        "name": "narrow",
-        "value": "(max-width:700px)"
-      },
-      {
-        "name": "coarse-pointer",
-        "value": "(pointer:coarse)"
-      },
-      {
-        "name": "short-desktop",
-        "value": "(max-height:740px) and (min-width:701px)"
-      },
-      {
-        "name": "short-narrow",
-        "value": "(max-height:680px) and (max-width:700px)"
+        "name": "compact",
+        "value": "(max-width: 1100px), (max-height: 680px)"
       },
       {
         "name": "short-landscape",
-        "value": "(orientation:landscape) and (max-height:520px)"
+        "value": "(max-height: 520px) and (orientation: landscape)"
+      },
+      {
+        "name": "small-landscape",
+        "value": "(max-height: 370px) and (orientation: landscape)"
+      },
+      {
+        "name": "coarse-pointer",
+        "value": "(pointer: coarse)"
+      },
+      {
+        "name": "portrait-gate",
+        "value": "(orientation: portrait)"
       }
     ]
   },
@@ -346,8 +379,8 @@
       "kind": "button",
       "refersTo": "button-start",
       "description": "沿用实际按钮外观与悬停、键盘焦点和按下状态。",
-      "html": "<button class=\"ds-start\"><svg viewBox=\"0 0 24 24\" width=\"22\" height=\"22\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m4 20 5-5m-3-3 6 6M9 13 19 3c3 6-1 10-6 13\"/></svg><span>即刻出鞘</span><svg viewBox=\"0 0 24 24\" width=\"19\" height=\"22\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 12h16m-6-6 6 6-6 6\"/></svg></button>",
-      "css": ".ds-start{font-family:'PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;cursor:pointer;border:0;transition:background .2s,color .2s,transform .2s;display:flex;gap:17px;align-items:center;justify-content:center;width:268px;height:60px;border-radius:8px;background:var(--accent,#d6eda4);color:#203d2c;font-size:19px;font-weight:600;letter-spacing:4px;box-shadow:0 10px 32px #061f2040}.ds-start:hover{background:#e6f6be;transform:translateY(-2px);box-shadow:0 13px 38px #061f2060}.ds-start:focus-visible{outline:2px solid var(--accent,#d6eda4);outline-offset:5px}.ds-start:active{transform:translateY(1px)}.ds-start:disabled{cursor:default;opacity:.5}@media(prefers-reduced-motion:reduce){.ds-start{transition:none}.ds-start:hover{transform:none}}.ds-start:active:hover{transform:translateY(-2px)}@media(prefers-reduced-motion:reduce){.ds-start:active:hover{transform:none}}.ds-start svg:last-child{margin-left:13px}"
+      "html": "<button class=\"ds-start\"><svg viewBox=\"0 0 24 24\" width=\"22\" height=\"22\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m4 20 5-5m-3-3 6 6M9 13 19 3c3 6-1 10-6 13\"/></svg><span>开始游戏</span><svg viewBox=\"0 0 24 24\" width=\"19\" height=\"22\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 12h16m-6-6 6 6-6 6\"/></svg></button>",
+      "css": ".ds-start{font-family:'PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;cursor:pointer;border:0;transition:background .18s,transform .18s;display:flex;gap:20px;align-items:center;justify-content:center;width:min(320px,82%);height:64px;border-radius:8px;background:#ffce64;color:#41240e;font-size:23px;font-weight:800;letter-spacing:4px;box-shadow:0 7px 18px #1e0c0780,inset 0 -4px 0 #d89536}.ds-start:hover{background:#ffdf87;transform:translateY(-2px)}.ds-start:focus-visible{outline:3px solid var(--accent,#ffcf65);outline-offset:5px}.ds-start:active{transform:translateY(2px)}.ds-start:disabled{cursor:default;opacity:.5}@media(prefers-reduced-motion:reduce){.ds-start{transition:none}.ds-start:hover{transform:none}}.ds-start:active:hover{transform:translateY(-2px)}@media(prefers-reduced-motion:reduce){.ds-start:active:hover{transform:none}}.ds-start svg{flex-shrink:0;stroke-width:2.5}"
     },
     {
       "name": "浮层主按钮",
@@ -355,7 +388,7 @@
       "refersTo": "button-primary",
       "description": "沿用实际按钮外观与悬停、键盘焦点和按下状态。",
       "html": "<button class=\"ds-primary\">继续游戏</button>",
-      "css": ".ds-primary{font-family:'PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;cursor:pointer;border:0;transition:background .2s,color .2s,transform .2s;width:100%;padding:15px;border-radius:8px;background:var(--accent,#d6eda4);color:#203d2c;font-size:15px;font-weight:600;letter-spacing:2px}.ds-primary:hover{background:#e4f4bc}.ds-primary:focus-visible{outline:2px solid var(--accent,#d6eda4);outline-offset:5px}.ds-primary:active{transform:translateY(1px)}.ds-primary:disabled{cursor:default;opacity:.5}@media(prefers-reduced-motion:reduce){.ds-primary{transition:none}.ds-primary:hover{transform:none}}"
+      "css": ".ds-primary{font-family:'PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;cursor:pointer;border:0;transition:background .18s,transform .18s;width:100%;padding:15px;border-radius:8px;background:var(--accent,#ffcf65);color:#37200d;font-size:15px;font-weight:600;letter-spacing:2px}.ds-primary:hover{background:#ffdf82}.ds-primary:focus-visible{outline:3px solid var(--accent,#ffcf65);outline-offset:5px}.ds-primary:active{transform:translateY(2px)}.ds-primary:disabled{cursor:default;opacity:.5}@media(prefers-reduced-motion:reduce){.ds-primary{transition:none}.ds-primary:hover{transform:none}}"
     },
     {
       "name": "次操作",
@@ -363,7 +396,7 @@
       "refersTo": "button-secondary",
       "description": "沿用实际按钮外观与悬停、键盘焦点和按下状态。",
       "html": "<button class=\"ds-secondary\">重新开始</button>",
-      "css": ".ds-secondary{font-family:'PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;cursor:pointer;border:0;transition:background .2s,color .2s,transform .2s;padding:12px 8px;border:1px solid var(--line,#b2d0ae29);border-radius:8px;background:#c3dfaf0c;color:var(--ink,#f3efda);font-size:12px}.ds-secondary:hover{background:#c3dfaf19}.ds-secondary:focus-visible{outline:2px solid var(--accent,#d6eda4);outline-offset:5px}.ds-secondary:active{transform:translateY(1px)}.ds-secondary:disabled{cursor:default;opacity:.5}@media(prefers-reduced-motion:reduce){.ds-secondary{transition:none}.ds-secondary:hover{transform:none}}"
+      "css": ".ds-secondary{font-family:'PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;cursor:pointer;border:0;transition:background .18s,transform .18s;padding:12px 8px;border:1px solid var(--line,#c29a6740);border-radius:8px;background:#f8d9a40c;color:var(--ink,#fff0d1);font-size:12px}.ds-secondary:hover{background:#f8d9a419}.ds-secondary:focus-visible{outline:3px solid var(--accent,#ffcf65);outline-offset:5px}.ds-secondary:active{transform:translateY(2px)}.ds-secondary:disabled{cursor:default;opacity:.5}@media(prefers-reduced-motion:reduce){.ds-secondary{transition:none}.ds-secondary:hover{transform:none}}"
     },
     {
       "name": "纯文字返回",
@@ -371,7 +404,7 @@
       "refersTo": "button-plain",
       "description": "沿用实际按钮外观与悬停、键盘焦点和按下状态。",
       "html": "<button class=\"ds-plain\">返回道场</button>",
-      "css": ".ds-plain{font-family:'PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;cursor:pointer;border:0;transition:background .2s,color .2s,transform .2s;padding:10px 20px;background:none;color:var(--muted,#b4c6b7);font-size:13px}.ds-plain:hover{color:var(--ink,#f3efda)}.ds-plain:focus-visible{outline:2px solid var(--accent,#d6eda4);outline-offset:5px}.ds-plain:active{transform:translateY(1px)}.ds-plain:disabled{cursor:default;opacity:.5}@media(prefers-reduced-motion:reduce){.ds-plain{transition:none}.ds-plain:hover{transform:none}}"
+      "css": ".ds-plain{font-family:'PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;cursor:pointer;border:0;transition:background .18s,transform .18s;padding:10px 20px;background:none;color:var(--muted,#dac3a3);font-size:13px}.ds-plain:hover{color:var(--ink,#fff0d1)}.ds-plain:focus-visible{outline:3px solid var(--accent,#ffcf65);outline-offset:5px}.ds-plain:active{transform:translateY(2px)}.ds-plain:disabled{cursor:default;opacity:.5}@media(prefers-reduced-motion:reduce){.ds-plain{transition:none}.ds-plain:hover{transform:none}}"
     },
     {
       "name": "圆形图标按钮",
@@ -379,7 +412,7 @@
       "refersTo": "button-icon",
       "description": "沿用实际按钮外观与悬停、键盘焦点和按下状态。",
       "html": "<button class=\"ds-icon\"><svg viewBox=\"0 0 24 24\" width=\"22\" height=\"22\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"3\" stroke-linecap=\"round\" aria-hidden=\"true\"><path d=\"M8 5v14M16 5v14\"/></svg><span class=\"ds-sr\">暂停游戏</span></button>",
-      "css": ".ds-icon{font-family:'PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;cursor:pointer;border:0;transition:background .2s,color .2s,transform .2s;display:inline-grid;place-items:center;width:42px;height:42px;border-radius:50%;background:transparent;color:#d0dbca}.ds-icon:hover{background:#bfdbab14;color:#fffbe9}.ds-icon:focus-visible{outline:2px solid var(--accent,#d6eda4);outline-offset:5px}.ds-icon:active{transform:translateY(1px)}.ds-icon:disabled{cursor:default;opacity:.5}@media(prefers-reduced-motion:reduce){.ds-icon{transition:none}.ds-icon:hover{transform:none}}.ds-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}"
+      "css": ".ds-icon{font-family:'PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;cursor:pointer;border:0;transition:background .18s,transform .18s;display:inline-grid;place-items:center;width:44px;height:44px;border-radius:50%;background:#1d100a80;color:var(--ink,#fff0d1)}.ds-icon:hover{background:#6b442b;color:#fff0d1}.ds-icon:focus-visible{outline:3px solid var(--accent,#ffcf65);outline-offset:5px}.ds-icon:active{transform:translateY(2px)}.ds-icon:disabled{cursor:default;opacity:.5}@media(prefers-reduced-motion:reduce){.ds-icon{transition:none}.ds-icon:hover{transform:none}}.ds-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}"
     },
     {
       "name": "底栏文字按钮",
@@ -387,15 +420,7 @@
       "refersTo": "button-text",
       "description": "沿用实际按钮外观与悬停、键盘焦点和按下状态。",
       "html": "<button class=\"ds-text\">我的战绩</button>",
-      "css": ".ds-text{font-family:'PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;cursor:pointer;border:0;transition:background .2s,color .2s,transform .2s;padding:6px 0;min-height:36px;background:transparent;color:#c0ceba;font-size:12px;letter-spacing:1px}.ds-text:hover{color:#edfad4}.ds-text:focus-visible{outline:2px solid var(--accent,#d6eda4);outline-offset:5px}.ds-text:active{transform:translateY(1px)}.ds-text:disabled{cursor:default;opacity:.5}@media(prefers-reduced-motion:reduce){.ds-text{transition:none}.ds-text:hover{transform:none}}"
-    },
-    {
-      "name": "模式选择",
-      "kind": "custom",
-      "refersTo": "mode-option",
-      "description": "原生单选，选中态同时使用字重、色彩与圆点。",
-      "html": "<label class=\"ds-mode\"><input type=\"radio\" name=\"ds-mode\" checked><span class=\"ds-mode-body\"><svg viewBox=\"0 0 24 24\" width=\"22\" height=\"22\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m4 20 5-5m-3-3 6 6M9 13 19 3c3 6-1 10-6 13\"/></svg><strong>经典模式</strong><small>三次机会 · 挑战极限</small><i></i></span></label>",
-      "css": ".ds-mode{display:block;position:relative;cursor:pointer;font-family:'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', sans-serif}.ds-mode input{position:absolute;width:1px;height:1px;opacity:0}.ds-mode-body{display:flex;flex-direction:column;align-items:center;gap:12px;padding:16px 12px;border-radius:10px;color:var(--muted,#b4c6b7);transition:background .2s,color .2s}.ds-mode strong{font-size:17px;font-weight:500;letter-spacing:2px}.ds-mode small{font-size:10px;letter-spacing:1px;color:var(--muted,#b4c6b7)}.ds-mode i{height:5px;width:5px;border-radius:50%}.ds-mode:hover .ds-mode-body{background:#c4e3b006;color:#f6f6dd}.ds-mode input:checked+.ds-mode-body{color:var(--accent,#d6eda4);background:#b6d8910b}.ds-mode input:checked+.ds-mode-body strong{font-weight:600}.ds-mode input:checked+.ds-mode-body i{background:var(--accent,#d6eda4)}.ds-mode input:focus-visible+.ds-mode-body{outline:2px solid var(--accent,#d6eda4);outline-offset:-3px}@media(prefers-reduced-motion:reduce){.ds-mode-body{transition:none}}"
+      "css": ".ds-text{font-family:'PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;cursor:pointer;border:0;transition:background .18s,transform .18s;padding:10px 16px;min-height:44px;border-radius:6px;background:#20110a8c;color:var(--ink,#fff0d1);font-size:12px}.ds-text:hover{background:#6b442b}.ds-text:focus-visible{outline:3px solid var(--accent,#ffcf65);outline-offset:5px}.ds-text:active{transform:translateY(2px)}.ds-text:disabled{cursor:default;opacity:.5}@media(prefers-reduced-motion:reduce){.ds-text{transition:none}.ds-text:hover{transform:none}}"
     },
     {
       "name": "设置开关",
@@ -403,15 +428,15 @@
       "refersTo": "setting-switch",
       "description": "原生复选框，颜色和位置共同表达状态。",
       "html": "<label class=\"ds-setting\"><span>游戏音效</span><input type=\"checkbox\" checked><span class=\"ds-switch\" aria-hidden=\"true\"></span></label>",
-      "css": ".ds-setting{display:flex;align-items:center;gap:12px;color:var(--ink,#f3efda);font:14px 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;cursor:pointer;position:relative}.ds-setting input{width:1px;height:1px;opacity:0;position:absolute;right:0}.ds-switch{display:block;position:relative;width:40px;height:24px;background:#63806e;border-radius:20px}.ds-switch:after{content:'';position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#eaf0d8;transition:transform .2s}.ds-setting input:checked+.ds-switch{background:#a6c97e}.ds-setting input:checked+.ds-switch:after{transform:translateX(16px);background:#1f412f}.ds-setting input:focus-visible+.ds-switch{outline:2px solid var(--accent,#d6eda4);outline-offset:4px}@media(prefers-reduced-motion:reduce){.ds-switch:after{transition:none}}"
+      "css": ".ds-setting{display:flex;align-items:center;gap:12px;color:var(--ink,#fff0d1);font:14px 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;cursor:pointer;position:relative}.ds-setting input{width:1px;height:1px;opacity:0;position:absolute;right:0}.ds-switch{display:block;position:relative;width:40px;height:24px;background:#806d59;border-radius:20px}.ds-switch:after{content:'';position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#fff0cc;transition:transform .2s}.ds-setting input:checked+.ds-switch{background:#ffce64}.ds-setting input:checked+.ds-switch:after{transform:translateX(16px);background:#442812}.ds-setting input:focus-visible+.ds-switch{outline:2px solid var(--accent,#ffcf65);outline-offset:4px}@media(prefers-reduced-motion:reduce){.ds-switch:after{transition:none}}"
     },
     {
       "name": "浮层容器",
       "kind": "card",
       "refersTo": "dialog",
-      "description": "预览为静态容器；运行时使用原生 dialog 与遮罩。",
+      "description": "预览为通用静态容器；运行时使用原生 dialog 与遮罩。高度 ≤ 370px 的横屏暂停浮层改为 12px 20px 内边距；说明外边距 4px 0 10px，分数与标签横排居中、间距 12px、底内边距 10px，次操作上间距 8px，保持 44px 关闭按钮和底部操作可见。",
       "html": "<section class=\"ds-dialog\"><h2>歇一歇，刀还在。</h2><p>水果和时间都会等你。</p></section>",
-      "css": ".ds-dialog{font-family:'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;background:var(--panel,#173c36);color:var(--ink,#f3efda);border:1px solid #80977655;border-radius:18px;padding:32px;max-width:406px;box-shadow:0 24px 80px #001b1b80}.ds-dialog h2{font-size:23px;font-weight:500;letter-spacing:1px;line-height:1.5;margin:0}.ds-dialog p{font-size:12px;line-height:1.8;color:var(--muted,#b4c6b7);margin:12px 0 24px}"
+      "css": ".ds-dialog{font-family:'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;background:var(--panel,#382319);color:var(--ink,#fff0d1);border:1px solid #c29a6755;border-radius:18px;padding:32px;width:min(470px,calc(100% - 32px));max-height:calc(100svh - 32px);overflow:auto;box-shadow:0 24px 80px #12090399}.ds-dialog h2{font-size:23px;font-weight:500;letter-spacing:1px;line-height:1.5;margin:0}.ds-dialog p{font-size:12px;line-height:1.8;color:var(--muted,#dac3a3);margin:12px 0 24px}"
     },
     {
       "name": "战绩表格",
@@ -419,30 +444,36 @@
       "refersTo": "record-table",
       "description": "模式左对齐、数字右对齐；示例呈现未游玩空纪录。",
       "html": "<table class=\"ds-record\"><thead><tr><th>模式</th><th>最高分</th><th>最高连斩</th><th>局数</th></tr></thead><tbody><tr><th>经典模式</th><td>0</td><td>0</td><td>0</td></tr></tbody></table>",
-      "css": ".ds-record{width:100%;border-collapse:collapse;font:12px 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;font-variant-numeric:tabular-nums;color:var(--ink,#f3efda)}.ds-record th,.ds-record td{padding:16px 4px;text-align:right;border-bottom:1px solid var(--line,#b2d0ae29)}.ds-record th:first-child{text-align:left}.ds-record thead th{font-size:10px;font-weight:400;color:var(--muted,#b4c6b7)}.ds-record tbody th{font-weight:500}.ds-record td{color:var(--accent,#d6eda4)}"
+      "css": ".ds-record{width:100%;border-collapse:collapse;font:12px 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;font-variant-numeric:tabular-nums;color:var(--ink,#fff0d1)}.ds-record th,.ds-record td{padding:16px 4px;text-align:right;border-bottom:1px solid var(--line,#c29a6740)}.ds-record th:first-child{text-align:left}.ds-record thead th{font-size:10px;font-weight:400;color:var(--muted,#dac3a3)}.ds-record tbody th{font-weight:500}.ds-record td{color:var(--accent,#ffcf65)}"
     }
   ],
   "narrative": {
-    "northStar": "月下竹林，指尖出鞘",
-    "overview": "以深青竹林承托月白文字和鲜果，保留大面积可挥刀的空间。书写体只承担品牌标题，操作、说明与数字使用清晰的系统字体。\n\n界面控件轻而可辨，青绿主操作与真实果肉切面形成视觉焦点。背景远山、竹影和微光提供景深；水果的体积、果皮纹理及切开的结构负责表现鲜活感。",
+    "northStar": "横屏就是道场",
+    "overview": "暖棕木板承托饱满鲜果、金色操作与奶油色文字，形成熟悉的切水果街机气质。书写标题负责品牌性格，系统字体负责模式、操作与分数的辨识。\n\n默认场景采用原创程序化木纹和水果；高级竹林仍是可选美术，两者共用横屏布局与暖色控件。用户已明确选择流行切水果游戏方向，本规范记录已完成实现，未进行 seed 风格探索。",
     "keyCharacteristics": [
-      "深青夜景、月白文字、嫩叶色交互。",
-      "基础版程序化水果与高级版细腻栅格水果均使用可分离切面，配合双层刀光。",
-      "线性图标、连续模式选择带、克制的圆角浮层。"
+      "暖木纹、金色主操作、奶油色正文与饱和果肉。",
+      "双行书写标题、可选择的鲜果入口与明确开局按钮。",
+      "原生单选与模态语义、横屏游玩、减少非必要动态。"
     ],
-    "rules": [],
+    "rules": [
+      {
+        "name": "金色指路",
+        "body": "金色集中用于主操作、当前选择和成绩；不要用同等强调装饰所有辅助入口。",
+        "section": "colors"
+      }
+    ],
     "dos": [
-      "Do 沿用青绿主操作、月白正文及低对比分隔，保持水果和刀光清晰可辨。",
-      "Do 为单选项、开关和按钮保留原生语义、明确选中态与键盘焦点。",
-      "Do 使用真实游戏分数和本地战绩；数字采用等宽数字特性。",
-      "Do 将所有运行素材随包分发，并保留字体许可；资产依据见现有项目文件。",
-      "Do 在桌面、窄屏、短屏横向布局及减少动态偏好下核对受影响状态。"
+      "Do 沿用暖木棕、金色主操作和奶油文字，保持水果与切割反馈清楚。",
+      "Do 保留原生单选、复选与模态语义，用形状和位置共同表达选中态。",
+      "Do 在桌面、平板、手机横屏、568 × 320 小横屏及旋转暂停状态核对布局。",
+      "Do 复用游戏水果缓存与随包字体、素材；真实分数使用等宽数字特性。"
     ],
     "donts": [
-      "Don't 将书写体扩展到说明、控件标签或分数。",
-      "Don't 用装饰遮挡游戏区域、开局操作或三种模式。",
-      "Don't 将程序化 Canvas 水果或截图描述为 AI 生成栅格资产。",
-      "Don't 让减少动态偏好禁用必要的水果运动和切割反馈；只减弱非必要漂浮、闪光与粒子。"
+      "Don't 将竖屏作为游戏布局，或旋回横屏后自动恢复对局。",
+      "Don't 将书写体扩展到说明、普通控件或分数。",
+      "Don't 用装饰覆盖三种模式、开始按钮或切割区域。",
+      "Don't 将参考游戏素材纳入项目，或把程序化水果说成新生成的栅格资产。",
+      "Don't 用减少动态偏好禁用必要的水果运动与切割反馈。"
     ]
   }
 }
