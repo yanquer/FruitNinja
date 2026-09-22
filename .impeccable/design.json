@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-09-19T11:54:11.125464+00:00",
+  "generatedAt": "2026-09-22T06:00:47.288730+00:00",
   "title": "Design System: 果切道场",
   "extensions": {
     "colorMeta": {
@@ -269,6 +269,48 @@
           "oklch(83.57% 0.1424 83.76)",
           "oklch(95.00% 0.1424 83.76)"
         ]
+      },
+      "freeze": {
+        "role": "secondary",
+        "displayName": "冰蓝缓速",
+        "tonalRamp": [
+          "oklch(15.00% 0.0823 220.64)",
+          "oklch(26.43% 0.0823 220.64)",
+          "oklch(37.86% 0.0823 220.64)",
+          "oklch(49.29% 0.0823 220.64)",
+          "oklch(60.71% 0.0823 220.64)",
+          "oklch(72.14% 0.0823 220.64)",
+          "oklch(83.57% 0.0823 220.64)",
+          "oklch(95.00% 0.0823 220.64)"
+        ]
+      },
+      "double": {
+        "role": "secondary",
+        "displayName": "浅金双倍",
+        "tonalRamp": [
+          "oklch(15.00% 0.1255 90.50)",
+          "oklch(26.43% 0.1255 90.50)",
+          "oklch(37.86% 0.1255 90.50)",
+          "oklch(49.29% 0.1255 90.50)",
+          "oklch(60.71% 0.1255 90.50)",
+          "oklch(72.14% 0.1255 90.50)",
+          "oklch(83.57% 0.1255 90.50)",
+          "oklch(95.00% 0.1255 90.50)"
+        ]
+      },
+      "frenzy": {
+        "role": "secondary",
+        "displayName": "桃粉狂热",
+        "tonalRamp": [
+          "oklch(15.00% 0.1092 348.44)",
+          "oklch(26.43% 0.1092 348.44)",
+          "oklch(37.86% 0.1092 348.44)",
+          "oklch(49.29% 0.1092 348.44)",
+          "oklch(60.71% 0.1092 348.44)",
+          "oklch(72.14% 0.1092 348.44)",
+          "oklch(83.57% 0.1092 348.44)",
+          "oklch(95.00% 0.1092 348.44)"
+        ]
       }
     },
     "typographyMeta": {
@@ -347,7 +389,7 @@
       {
         "name": "reduced-motion",
         "value": "prefers-reduced-motion: reduce",
-        "purpose": "停用 CSS 过渡、装饰漂浮和炸弹闪光，粒子 18 降至 5，保留物理运动。"
+        "purpose": "停用 CSS 过渡、装饰漂浮和炸弹闪光；启用果汁特效时粒子 18 降至 5，关闭特效后不再产生新粒子，保留物理运动。"
       }
     ],
     "breakpoints": [
@@ -380,7 +422,7 @@
       "refersTo": "button-start",
       "description": "沿用实际按钮外观与悬停、键盘焦点和按下状态。",
       "html": "<button class=\"ds-start\"><svg viewBox=\"0 0 24 24\" width=\"22\" height=\"22\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m4 20 5-5m-3-3 6 6M9 13 19 3c3 6-1 10-6 13\"/></svg><span>开始游戏</span><svg viewBox=\"0 0 24 24\" width=\"19\" height=\"22\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 12h16m-6-6 6 6-6 6\"/></svg></button>",
-      "css": ".ds-start{font-family:'PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;cursor:pointer;border:0;transition:background .18s,transform .18s;display:flex;gap:20px;align-items:center;justify-content:center;width:min(320px,82%);height:64px;border-radius:8px;background:#ffce64;color:#41240e;font-size:23px;font-weight:800;letter-spacing:4px;box-shadow:0 7px 18px #1e0c0780,inset 0 -4px 0 #d89536}.ds-start:hover{background:#ffdf87;transform:translateY(-2px)}.ds-start:focus-visible{outline:3px solid var(--accent,#ffcf65);outline-offset:5px}.ds-start:active{transform:translateY(2px)}.ds-start:disabled{cursor:default;opacity:.5}@media(prefers-reduced-motion:reduce){.ds-start{transition:none}.ds-start:hover{transform:none}}.ds-start:active:hover{transform:translateY(-2px)}@media(prefers-reduced-motion:reduce){.ds-start:active:hover{transform:none}}.ds-start svg{flex-shrink:0;stroke-width:2.5}"
+      "css": ".ds-start{font-family:'PingFang SC','Microsoft YaHei','Noto Sans SC',sans-serif;cursor:pointer;border:0;transition:background .18s,transform .18s;display:flex;gap:20px;align-items:center;justify-content:center;width:min(360px,82%);height:64px;border-radius:8px;background:#ffce64;color:#41240e;font-size:23px;font-weight:800;letter-spacing:4px;box-shadow:0 7px 18px #1e0c0780,inset 0 -4px 0 #d89536}.ds-start:hover{background:#ffdf87;transform:translateY(-2px)}.ds-start:focus-visible{outline:3px solid var(--accent,#ffcf65);outline-offset:5px}.ds-start:active{transform:translateY(2px)}.ds-start:disabled{cursor:default;opacity:.5}@media(prefers-reduced-motion:reduce){.ds-start{transition:none}.ds-start:hover{transform:none}}.ds-start:active:hover{transform:translateY(-2px)}@media(prefers-reduced-motion:reduce){.ds-start:active:hover{transform:none}}.ds-start svg{flex-shrink:0;stroke-width:2.5}"
     },
     {
       "name": "浮层主按钮",
@@ -445,6 +487,30 @@
       "description": "模式左对齐、数字右对齐；示例呈现未游玩空纪录。",
       "html": "<table class=\"ds-record\"><thead><tr><th>模式</th><th>最高分</th><th>最高连斩</th><th>局数</th></tr></thead><tbody><tr><th>经典模式</th><td>0</td><td>0</td><td>0</td></tr></tbody></table>",
       "css": ".ds-record{width:100%;border-collapse:collapse;font:12px 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;font-variant-numeric:tabular-nums;color:var(--ink,#fff0d1)}.ds-record th,.ds-record td{padding:16px 4px;text-align:right;border-bottom:1px solid var(--line,#c29a6740)}.ds-record th:first-child{text-align:left}.ds-record thead th{font-size:10px;font-weight:400;color:var(--muted,#dac3a3)}.ds-record tbody th{font-weight:500}.ds-record td{color:var(--accent,#ffcf65)}"
+    },
+    {
+      "name": "道具与时间 HUD",
+      "kind": "custom",
+      "refersTo": "power-chip",
+      "description": "静态预览限时进度及缓速效果；运行时只显示生效道具，含名称、标记和剩余秒数，限时模式最后十秒切换警示色。",
+      "html": "<section class=\"ds-hud\"><progress class=\"ds-time\" aria-label=\"本局剩余时间\" max=\"60\" value=\"42\"></progress><div class=\"ds-power\"><b>慢</b><span>缓速</span><strong>6s</strong></div></section>",
+      "css": ".ds-hud{display:grid;gap:24px;width:100%;font-family:\"PingFang SC\",\"Microsoft YaHei\",\"Noto Sans SC\",sans-serif}.ds-time{appearance:none;border:0;height:4px;width:100%;background:#fff0d11a;color:var(--accent,#ffcf65)}.ds-time::-webkit-progress-bar{background:#fff0d11a}.ds-time::-webkit-progress-value{background:var(--accent,#ffcf65)}.ds-time::-moz-progress-bar{background:var(--accent,#ffcf65)}.ds-power{justify-self:center;display:flex;align-items:center;gap:10px;padding:10px 14px;background:#20150fea;border-radius:8px;font-size:12px;color:var(--freeze,#9ae6ff)}.ds-power b{font-size:18px}.ds-power strong{font-variant-numeric:tabular-nums;font-weight:500}@media(max-height:520px) and (orientation:landscape){.ds-power{padding:7px 10px;gap:7px;font-size:11px}}"
+    },
+    {
+      "name": "成就进度行",
+      "kind": "custom",
+      "refersTo": "achievement-row",
+      "description": "示例为未完成的百果斩；完成状态以勾标、“已达成”文字及金色共同表达，进度使用原生 progress。",
+      "html": "<div class=\"ds-achievement\"><span class=\"ds-achievement-icon\"><svg viewBox=\"0 0 24 24\" width=\"22\" height=\"22\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" aria-hidden=\"true\"><path d=\"M8 3h8v6a4 4 0 0 1-8 0V3Zm0 2H4v3c0 3 2 4 5 4m7-7h4v3c0 3-2 4-5 4m-3 1v6m-5 2h10\"/></svg></span><div><strong>百果斩</strong><small>累计切开 100 枚水果</small><progress max=\"100\" value=\"40\" aria-label=\"百果斩进度\"></progress></div><span>40 / 100</span></div>",
+      "css": ".ds-achievement{display:flex;align-items:center;gap:14px;padding:16px 0;border-top:1px solid var(--line,#c29a6740);font-family:\"PingFang SC\",\"Microsoft YaHei\",\"Noto Sans SC\",sans-serif;color:var(--ink,#fff0d1)}.ds-achievement-icon{display:grid;place-items:center;width:38px;height:38px;border:1px solid var(--line,#c29a6740);border-radius:50%;flex-shrink:0;color:var(--muted,#dac3a3)}.ds-achievement>div{flex:1}.ds-achievement strong{font-size:14px;font-weight:600}.ds-achievement small{display:block;margin:5px 0 9px;color:var(--muted,#dac3a3);font-size:11px}.ds-achievement progress{display:block;appearance:none;border:0;height:4px;width:100%;background:#fff0d11a;color:var(--accent,#ffcf65)}.ds-achievement progress::-webkit-progress-bar{background:#fff0d11a}.ds-achievement progress::-webkit-progress-value{background:var(--accent,#ffcf65)}.ds-achievement progress::-moz-progress-bar{background:var(--accent,#ffcf65)}.ds-achievement>span:last-child{min-width:58px;text-align:right;color:var(--muted,#dac3a3);font-size:11px;font-variant-numeric:tabular-nums}.ds-achievement.ds-complete .ds-achievement-icon{background:var(--accent,#ffcf65);color:#382319;border-color:transparent}.ds-achievement.ds-complete>span:last-child{color:var(--accent,#ffcf65)}"
+    },
+    {
+      "name": "恢复准备层",
+      "kind": "custom",
+      "refersTo": "resume-countdown",
+      "description": "静态预览准备倒计时；运行时全屏覆盖并以真实时钟计时三秒，期间仍暂停，失焦、隐藏、旋转或再开浮层均取消。",
+      "html": "<div class=\"ds-resume\" role=\"status\"><span>准备出刀</span><strong>3</strong><small>水果与计时仍然暂停</small></div>",
+      "css": ".ds-resume{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:12px;background:#20120b90;color:var(--ink,#fff0d1);font-family:\"PingFang SC\",\"Microsoft YaHei\",\"Noto Sans SC\",sans-serif;pointer-events:none}.ds-resume>span{font-size:18px;letter-spacing:4px}.ds-resume strong{font-size:112px;line-height:1.1;color:var(--accent,#ffcf65);font-variant-numeric:tabular-nums}.ds-resume small{font-size:12px;color:var(--muted,#dac3a3)}"
     }
   ],
   "narrative": {

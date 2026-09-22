@@ -1,11 +1,11 @@
 // 管理水果抛物线、指针切割、粒子与刀光；物理状态与界面更新通过回调分离。
-import { FRUITS, JUICE, MODES, segmentCircleEntry, type FruitKind, type Mode, type Point } from './rules';
+import { FRUITS, JUICE, MODES, POWER_UPS, segmentCircleEntry, type FruitKind, type Mode, type Point, type PowerUp } from './rules';
 import { fruitSprite, paintLandscape } from './art';
 import { Session, type GameResult } from './session';
 import { GameAudio } from './audio';
 import type { ArtStyle, Settings } from '../storage';
 import { loadAdvancedArt } from './advanced-art';
-interface Fruit extends Point { id: number; kind: FruitKind; vx: number; vy: number; radius: number; rotation: number; spin: number }
+interface Fruit extends Point { id: number; kind: FruitKind; vx: number; vy: number; radius: number; rotation: number; spin: number; power?: PowerUp }
 interface Particle extends Point { vx: number; vy: number; life: number; maxLife: number; radius: number; color: string }
 interface Half extends Fruit { side: number; life: number }
 interface Trail extends Point { life: number; pointer: number }
@@ -37,6 +37,8 @@ export class GameEngine {
   private updateIn = 0;
   private flash = 0;
   private didEnd = false;
+  private nextPowerAt = 5;
+  private powerIndex = 0;
   private artStyle: ArtStyle = 'basic';
   private artRequest = 0;
   private reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -84,6 +86,7 @@ export class GameEngine {
   start(mode: Mode): void {
     this.session.start(mode); this.fruits = []; this.halves = []; this.particles = []; this.labels = []; this.trails = [];
     this.strokes.clear(); this.spawnIn = 0.7; this.didEnd = false; this.flash = 0; this.lastTime = 0;
+    this.nextPowerAt = 5; this.powerIndex = Math.floor(Math.random() * 3);
     this.audio.enabled = this.settings.sound; this.audio.unlock(); this.audio.tick(); this.callbacks.update(this.session);
   }
   /** 暂停前完成当前连斩，防止抬手事件丢失。 */
@@ -161,10 +164,19 @@ export class GameEngine {
         this.burst(fruit); this.vibrate(80);
         if (this.session.phase === 'over') break;
       } else {
+        if (fruit.power) {
+          // 双倍生效前兑现此前刀势，避免将已切普通果追溯为双倍奖励。
+          if (fruit.power === 'double' && this.session.multiplier === 1) {
+            for (const active of this.strokes.values()) this.awardCombo(active);
+          }
+          this.session.activate(fruit.power);
+          this.labels.push({ x: fruit.x, y: fruit.y - 65, text: `${POWER_UPS[fruit.power].name}开启！`, life: 1.4, color: POWER_UPS[fruit.power].color });
+          this.audio.combo();
+        }
         this.session.slice(); stroke.count++; stroke.lastHit = this.clock; this.audio.slice(stroke.count); this.vibrate(8);
         this.burst(fruit);
         for (const side of [-1, 1]) this.halves.push({ ...fruit, side, vx: fruit.vx + side * 110, vy: fruit.vy - 45, spin: side * 1.7, life: 1.1 });
-        this.labels.push({ x: fruit.x, y: fruit.y - fruit.radius, text: '+10', life: 0.65, color: '#fff3cb' });
+        this.labels.push({ x: fruit.x, y: fruit.y - fruit.radius, text: `+${10 * this.session.multiplier}`, life: 0.65, color: '#fff3cb' });
       }
     }
     if (this.halves.length > 40) this.halves.splice(0, this.halves.length - 40);
@@ -175,7 +187,7 @@ export class GameEngine {
   private vibrate(duration: number): void { if (this.settings.vibration && navigator.vibrate) navigator.vibrate(duration); }
   /** 将果汁粒子数量严格限制在 240，减少移动设备内存压力。 */
   private burst(fruit: Fruit): void {
-    const count = this.settings.particles && !this.reducedMotion ? 18 : 5;
+    const count = !this.settings.particles ? 0 : this.reducedMotion ? 5 : 18;
     for (let i = 0; i < count; i++) {
       const angle = Math.random() * Math.PI * 2; const speed = 55 + Math.random() * 230; const life = 0.4 + Math.random() * 0.5;
       this.particles.push({ x: fruit.x, y: fruit.y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, life, maxLife: life, radius: 2 + Math.random() * 5, color: JUICE[fruit.kind] });
@@ -185,18 +197,24 @@ export class GameEngine {
 
   /** 分波抛出水果，按屏幕高度推导速度，保持横竖屏可玩。 */
   private spawn(): void {
-    const count = 3 + Math.floor(Math.random() * 3); const radius = Math.max(26, Math.min(45, this.width * 0.048));
+    const frenzy = this.session.effects.frenzy > 0;
+    const count = Math.min(20 - this.fruits.length, (frenzy ? 5 : 3) + Math.floor(Math.random() * 3));
+    const radius = Math.max(26, Math.min(45, this.width * 0.048));
     const center = this.width * (0.3 + Math.random() * 0.4); const gravity = this.height * 1.2;
-    const hasBomb = MODES[this.session.mode].bombs && this.session.elapsed > 3 && Math.random() < 0.45;
+    const hasBomb = !frenzy && MODES[this.session.mode].bombs && this.session.elapsed > 3 && Math.random() < 0.45;
+    const power: PowerUp | undefined = this.session.mode === 'arcade' && this.session.elapsed >= this.nextPowerAt
+      ? (['freeze', 'double', 'frenzy'] as const)[this.powerIndex++ % 3] : undefined;
+    if (power) this.nextPowerAt = this.session.elapsed + 8;
     for (let i = 0; i < count; i++) {
       const x = Math.max(radius + 5, Math.min(this.width - radius - 5, center + (i - count / 2) * radius * 2));
       this.fruits.push({ id: this.nextId++, x, y: this.height + radius * 1.6,
-        kind: hasBomb && i === count - 1 ? 'bomb' : FRUITS[Math.floor(Math.random() * FRUITS.length)],
+        kind: hasBomb && i === count - 1 && i !== 0 ? 'bomb' : FRUITS[Math.floor(Math.random() * FRUITS.length)],
+        power: i === 0 ? power : undefined,
         vx: (this.width / 2 - x) * 0.2 + (Math.random() - 0.5) * this.width * 0.13,
         vy: -Math.sqrt(2 * gravity * this.height * (0.68 + Math.random() * 0.16)),
         radius, rotation: (Math.random() - 0.5) * 1.2, spin: (Math.random() - 0.5) * 2.3 });
     }
-    this.spawnIn = Math.max(0.85, 1.7 - this.session.elapsed * 0.006) + Math.random() * 0.35;
+    this.spawnIn = frenzy ? 0.48 : Math.max(0.85, 1.7 - this.session.elapsed * 0.006) + Math.random() * 0.35;
   }
 
   /** 推动物理与生命周期，暂停时不消耗时间、不产生漏果。 */
@@ -205,12 +223,16 @@ export class GameEngine {
     this.trails = this.trails.filter((trail: Trail): boolean => (trail.life -= delta) > 0);
     if (this.session.phase !== 'playing') return;
     for (const stroke of this.strokes.values()) if (stroke.count && this.clock - stroke.lastHit > 0.22) this.awardCombo(stroke);
+    if (this.session.effects.double > 0 && delta >= this.session.effects.double) {
+      for (const stroke of this.strokes.values()) this.awardCombo(stroke);
+    }
     if (MODES[this.session.mode].seconds && delta >= this.session.remaining) this.settleStrokes();
     this.session.tick(delta);
     if (this.session.phase !== 'playing') return;
     // 真实时间用于倒计时与连斩窗口，物理单步仍限幅以免卡顿后水果瞬移。
     delta = Math.min(delta, 0.032);
     this.spawnIn -= delta; if (this.spawnIn <= 0 && this.fruits.length < 20) this.spawn();
+    if (this.session.effects.freeze > 0) delta *= 0.55;
     const gravity = this.height * 1.2;
     for (const fruit of this.fruits) {
       fruit.x += fruit.vx * delta; fruit.y += fruit.vy * delta; fruit.vy += gravity * delta; fruit.rotation += fruit.spin * delta;
@@ -242,6 +264,17 @@ export class GameEngine {
     ctx.save(); ctx.translate(fruit.x, fruit.y); ctx.rotate(fruit.rotation); ctx.globalAlpha = opacity;
     if (side) { ctx.beginPath(); ctx.rect(side < 0 ? -size : 0, -size, size, size * 2); ctx.clip(); }
     ctx.drawImage(fruitSprite(fruit.kind, cut, this.artStyle), -size / 2, -size / 2, size, size); ctx.restore();
+    if (fruit.power && !cut) this.drawPower(fruit);
+  }
+
+  /** 特殊果使用独立色环和文字标记，两套美术与色觉差异下均能辨认。 */
+  private drawPower(fruit: Fruit): void {
+    const ctx = this.ctx; const power = POWER_UPS[fruit.power!];
+    ctx.save(); ctx.translate(fruit.x, fruit.y); ctx.strokeStyle = power.color; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(0, 0, fruit.radius * 1.08, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = power.color; ctx.fillRect(-24, fruit.radius * 0.6, 48, 26);
+    ctx.fillStyle = '#24190f'; ctx.textAlign = 'center'; ctx.font = 'bold 16px sans-serif';
+    ctx.fillText(power.name, 0, fruit.radius * 0.6 + 19); ctx.restore();
   }
 
   /** 绘制标题界面的原创水果构图，减少动态偏好下保持静止。 */

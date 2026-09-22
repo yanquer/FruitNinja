@@ -2,7 +2,8 @@
 import './style.css';
 import { registerSW } from 'virtual:pwa-register';
 import { GameEngine } from './game/engine';
-import { MODES, type Mode } from './game/rules';
+import { MODES, POWER_UPS, type Mode, type PowerUp } from './game/rules';
+import { achievements, type Achievement } from './game/achievements';
 import type { Session, GameResult } from './game/session';
 import { readSave, updateSave, type ArtStyle, type SaveData } from './storage';
 import { icon } from './icons';
@@ -16,6 +17,7 @@ let modalKind = '';
 let viewRevision = 0;
 let roundRevision = 0;
 let toastTimer = 0;
+let resumeTimer = 0;
 let pendingSaves = 0;
 let requestedArt: ArtStyle = 'basic';
 let artRequest = 0;
@@ -42,19 +44,18 @@ app.innerHTML = `
         <p class="tagline">一刀，切开好心情。</p>
       </div>
       <div class="menu-controls">
-        <p class="choose-mode">选个模式，痛快开切</p>
         <div class="mode-picker" role="radiogroup" aria-label="选择游戏模式">
           ${modeOption('classic', 'watermelon', '三次机会 · 挑战极限')}
           ${modeOption('arcade', 'orange', '60 秒 · 连斩冲分')}
           ${modeOption('zen', 'kiwi', '90 秒 · 只管尽兴')}
         </div>
-        <p class="mode-description" id="mode-description">${MODES.classic.description}</p>
+        <div class="mode-detail"><p class="mode-description" id="mode-description">${MODES.classic.description}</p><div id="mode-features" class="mode-features"></div></div>
         <button class="start-button" id="start">${icon('blade')}<span>开始游戏</span>${icon('arrow')}</button>
         <p class="input-hint"><span class="mouse-shape" aria-hidden="true"></span><span class="desktop-hint">按住鼠标划动</span><span class="touch-hint">手指划过水果</span><span class="hint-dot">·</span>一刀切中 3 枚，触发连斩</p>
       </div>
       <div class="menu-bottom">
         <button class="text-button" id="records">${icon('trophy')}<span>我的战绩</span><span class="record-value" id="best-preview">未留纪录</span></button>
-        <div class="bottom-actions"><button class="text-button" id="help">${icon('help')}玩法</button><button class="text-button" id="install">${icon('download')}安装游戏</button></div>
+        <div class="bottom-actions"><button class="text-button" id="achievements">${icon('trophy')}成就<span id="achievement-count">0 / 6</span></button><button class="text-button" id="help">${icon('help')}玩法</button><button class="text-button" id="install">${icon('download')}安装游戏</button></div>
       </div>
     </section>
     <section id="hud" class="hud" aria-label="游戏状态" hidden>
@@ -63,7 +64,10 @@ app.innerHTML = `
       <button id="pause" class="icon-button pause-button" aria-label="暂停游戏">${icon('pause')}</button>
       <div id="game-tip" class="game-tip">划过水果，开始你的刀锋练习</div>
       <span class="pause-hint">ESC / 空格 暂停</span>
+      <progress id="time-progress" class="time-progress" aria-label="本局剩余时间" max="60" value="60" hidden></progress>
+      <div id="power-status" class="power-status" aria-label="生效中的道具"></div>
     </section>
+    <div id="resume-countdown" class="resume-countdown" role="status" hidden><span>准备出刀</span><strong id="resume-number">3</strong><small>水果与计时仍然暂停</small></div>
     <dialog id="dialog" aria-labelledby="dialog-title"><div id="dialog-content"></div></dialog>
     <div id="toast" class="toast" role="status" hidden></div>
   </main>
@@ -88,7 +92,7 @@ function element<T extends HTMLElement = HTMLElement>(selector: string): T {
 
 /** 创建带原生单选语义的模式入口，支持键盘方向键切换。 */
 function modeOption(mode: Mode, fruit: FruitKind, detail: string): string {
-  return `<label class="mode-option"><input type="radio" name="mode" value="${mode}" ${mode === 'classic' ? 'checked' : ''}><span class="mode-content"><span class="mode-fruit"><canvas data-fruit="${fruit}" width="256" height="256" aria-hidden="true"></canvas><span class="mode-check" aria-hidden="true">${icon('check')}</span></span><span><strong>${MODES[mode].name}</strong><small>${detail}</small></span><span class="radio-dot"></span></span></label>`;
+  return `<label class="mode-option" data-mode="${mode}"><input type="radio" name="mode" value="${mode}" ${mode === 'classic' ? 'checked' : ''}><span class="mode-content"><span class="mode-fruit"><canvas data-fruit="${fruit}" width="256" height="256" aria-hidden="true"></canvas><span class="mode-check" aria-hidden="true">${icon('check')}</span></span><span><strong>${MODES[mode].name}</strong><small>${detail}</small><span class="mode-record" id="record-${mode}">等待你的第一刀</span></span></span></label>`;
 }
 
 /** 绑定应用级事件，游戏输入由引擎单独处理。 */
@@ -101,6 +105,7 @@ function bindEvents(): void {
   element('#pause').addEventListener('click', (): void => { game.pause(); showPause(); });
   element('#settings').addEventListener('click', showSettings);
   element('#records').addEventListener('click', showRecords);
+  element('#achievements').addEventListener('click', (): void => { void showAchievements(); });
   element('#help').addEventListener('click', showHelp);
   element('#install').addEventListener('click', (): void => { void installGame(); });
   element('#sound').addEventListener('click', (): void => {
@@ -118,20 +123,24 @@ function bindEvents(): void {
   });
   dialog.addEventListener('cancel', (event: Event): void => { event.preventDefault(); closeDialog(); });
   dialog.addEventListener('click', (event: MouseEvent): void => {
-    if (event.target === dialog && modalKind !== 'result') closeDialog();
+    if (event.target === dialog && modalKind !== 'result' && modalKind !== 'pause') closeDialog();
   });
   document.addEventListener('keydown', (event: KeyboardEvent): void => {
     if (event.repeat || (event.code !== 'Space' && event.code !== 'Escape')) return;
+    if (resumeTimer) { event.preventDefault(); cancelResume(); showPause(); return; }
     if (game.session.phase === 'playing' && !dialog.open) { event.preventDefault(); game.pause(); showPause(); }
     else if (game.session.phase === 'paused' && modalKind === 'pause' && event.code === 'Space' && event.target === dialog) { event.preventDefault(); closeDialog(); }
   });
   window.addEventListener('beforeinstallprompt', (event: Event): void => { event.preventDefault(); installPrompt = event as InstallPrompt; });
   window.addEventListener('appinstalled', (): void => { installPrompt = null; toast('已安装，随时可以开局。'); });
+  window.addEventListener('blur', interruptResume);
+  document.addEventListener('visibilitychange', (): void => { if (document.hidden) interruptResume(); });
 }
 
 /** 切换主菜单为游戏画布，并将焦点交给游戏区域。 */
 function startGame(): void {
   if (portrait.matches) { syncOrientation(); return; }
+  cancelResume();
   viewRevision++; roundRevision++;
   if (dialog.open) dialog.close(); modalKind = '';
   element('#menu').hidden = true; element('#hud').hidden = false; app.classList.add('is-playing');
@@ -140,6 +149,7 @@ function startGame(): void {
 
 /** 回到菜单并恢复主要操作按钮焦点。 */
 function backToMenu(): void {
+  cancelResume();
   viewRevision++; roundRevision++;
   dialog.close(); modalKind = ''; game.menu(); element('#menu').hidden = false; element('#hud').hidden = true;
   app.classList.remove('is-playing'); updateBest(); element('#start').focus();
@@ -160,13 +170,20 @@ function updateHud(session: Session): void {
     limit.setAttribute('aria-label', `剩余 ${Math.ceil(session.remaining)} 秒`);
   }
   element('#game-tip').hidden = session.elapsed > 3;
+  element('#game-tip').textContent = session.mode === 'arcade' ? '切开彩环特殊果，触发缓速、双倍或狂热' : '划过水果，开始你的刀锋练习';
+  const progress = element<HTMLProgressElement>('#time-progress');
+  progress.hidden = session.mode === 'classic'; progress.max = MODES[session.mode].seconds || 1; progress.value = session.remaining;
+  progress.classList.toggle('time-warning', session.remaining <= 10);
+  const effects = (Object.keys(POWER_UPS) as PowerUp[]).filter((power): boolean => session.effects[power] > 0);
+  element('#power-status').innerHTML = effects.map((power): string => `<div class="power-chip power-${power}"><b>${POWER_UPS[power].mark}</b><span>${POWER_UPS[power].name}</span><strong>${Math.ceil(session.effects[power])}s</strong></div>`).join('');
 }
 
 /** 使用原生模态对话框提供焦点约束并保留返回焦点。 */
 function openDialog(kind: string, content: string): void {
+  cancelResume();
   viewRevision++;
   if (!dialog.open) lastFocus = document.activeElement as HTMLElement | null;
-  modalKind = kind; element('#dialog-content').innerHTML = content;
+  modalKind = kind; dialog.dataset.kind = kind; element('#dialog-content').innerHTML = content;
   if (!dialog.open) dialog.showModal();
   // 异步战绩或结算完成时，方向引导仍须保持在最上层并接管焦点。
   const gate = element<HTMLDialogElement>('#orientation-gate');
@@ -179,9 +196,35 @@ function closeDialog(): void {
   viewRevision++;
   if (modalKind === 'result') { backToMenu(); return; }
   dialog.close(); modalKind = '';
-  if (game.session.phase === 'paused') { game.resume(); canvas.focus(); }
+  if (game.session.phase === 'paused') beginResume();
   else lastFocus?.focus();
 }
+
+/** 清理恢复倒计时，重开、回菜单或再次暂停均不会留下迟到回调。 */
+function cancelResume(): void {
+  window.clearTimeout(resumeTimer); resumeTimer = 0;
+  element('#resume-countdown').hidden = true;
+}
+
+/** 恢复前给出三秒准备时间，游戏状态保持暂停，不消耗时间或道具。 */
+function beginResume(): void {
+  cancelResume();
+  if (portrait.matches || document.hidden) { showPause(); return; }
+  const target = element('#resume-countdown'); const number = element('#resume-number');
+  target.hidden = false; number.textContent = '3'; canvas.focus({ preventScroll: true });
+  const deadline = performance.now() + 3000;
+  /** 使用真实时钟更新倒计时，避免定时器调度延迟造成累计误差。 */
+  const step = (): void => {
+    if (portrait.matches || document.hidden || game.session.phase !== 'paused') { cancelResume(); return; }
+    const remaining = Math.ceil((deadline - performance.now()) / 1000);
+    if (remaining <= 0) { cancelResume(); game.resume(); return; }
+    number.textContent = String(remaining); resumeTimer = window.setTimeout(step, 100);
+  };
+  resumeTimer = window.setTimeout(step, 100);
+}
+
+/** 准备阶段失焦也返回暂停面板，防止用户切换应用后后台自行恢复。 */
+function interruptResume(): void { if (resumeTimer) { cancelResume(); showPause(); } }
 
 /** 统一浮层标题与关闭按钮。 */
 function dialogHeader(title: string): string {
@@ -190,6 +233,7 @@ function dialogHeader(title: string): string {
 
 /** 显示暂停界面，继续、重来与返回均有明确行为。 */
 function showPause(): void {
+  cancelResume();
   openDialog('pause', `${dialogHeader('歇一歇，刀还在。')}<p class="dialog-description">水果和时间都会等你。</p><div class="pause-score"><strong>${game.session.score}</strong><span>当前得分</span></div><button class="primary-action" id="resume">${icon('play')}继续游戏</button><div class="action-row"><button class="secondary-action" id="restart">${icon('retry')}重新开始</button><button class="secondary-action" id="return">${icon('home')}返回道场</button></div>`);
   element('#resume').addEventListener('click', closeDialog); element('#restart').addEventListener('click', startGame);
   element('#return').addEventListener('click', backToMenu);
@@ -199,15 +243,21 @@ function showPause(): void {
 async function showResult(result: GameResult): Promise<void> {
   const completedRound = roundRevision;
   let isBest = false;
+  let unlocked: Achievement[] = [];
   await persist((latest: SaveData): void => {
+    const before = new Set(achievements(latest).filter((item): boolean => item.value >= item.target).map((item): string => item.id));
     const record = latest.records[result.mode]; isBest = result.score > record.score;
     record.score = Math.max(record.score, result.score); record.combo = Math.max(record.combo, result.combo); record.rounds++;
     latest.totalFruit += result.sliced;
+    unlocked = achievements(latest).filter((item): boolean => item.value >= item.target && !before.has(item.id));
   });
   if (completedRound !== roundRevision) return;
   const record = save.records[result.mode];
   openDialog('result', `${dialogHeader(isBest ? '新纪录，漂亮！' : '今日这一刀。')}<p class="dialog-description">${result.reason}</p><div class="result-score"><strong>${result.score}</strong><span>${MODES[result.mode].name} · 本局得分</span></div><div class="result-stats"><div><strong>${result.sliced}</strong><span>切开水果</span></div><div><strong>${result.combo}</strong><span>最高连斩</span></div><div><strong>${record.score}</strong><span>历史最佳</span></div></div><button class="primary-action" id="again">${icon('retry')}再来一局</button><button class="plain-action" id="return">返回道场</button>`);
   element('#again').addEventListener('click', startGame); element('#return').addEventListener('click', backToMenu);
+  const note = document.createElement('p'); note.className = 'result-unlocks';
+  note.textContent = unlocked.length ? `成就达成 · ${unlocked.map((item): string => item.name).join(' · ')}` : `本局用时 ${Math.floor(result.elapsed)} 秒 · 每一刀都在进步`;
+  element('.result-stats').before(note);
 }
 
 /** 展示可持久化的美术版本、音效、粒子与振动设置。 */
@@ -278,9 +328,27 @@ async function showRecords(): Promise<void> {
   openDialog('records', `${dialogHeader('每一刀，都算数')}<p class="dialog-description">${played ? `你已切开 ${save.totalFruit} 枚水果。继续创造自己的纪录。` : '还没有战绩。第一份纪录，等你出鞘。'}</p><table class="record-table"><thead><tr><th>模式</th><th>最高分</th><th>最高连斩</th><th>局数</th></tr></thead><tbody>${(Object.keys(MODES) as Mode[]).map((mode: Mode): string => `<tr><th>${MODES[mode].name}</th><td>${save.records[mode].score}</td><td>${save.records[mode].combo}</td><td>${save.records[mode].rounds}</td></tr>`).join('')}</tbody></table><p class="storage-note">战绩仅保存在这台设备的当前浏览器中。</p>`);
 }
 
+/** 读取最新战绩并展示成就进度，异步结果不得覆盖用户后来打开的界面。 */
+async function showAchievements(): Promise<void> {
+  const request = ++viewRevision;
+  await persist((): void => {});
+  if (request !== viewRevision) return;
+  const items = achievements(save); const completed = items.filter((item): boolean => item.value >= item.target).length;
+  openDialog('achievements', `${dialogHeader('每一刀，皆是修行')}<p class="dialog-description">已达成 ${completed} / ${items.length} 项成就 · 完成对局后记录进度</p><div class="achievement-list">${items.map(achievementRow).join('')}</div>`);
+}
+
+/** 输出具有原生进度语义的成就行，解锁状态不只依赖颜色。 */
+function achievementRow(item: Achievement): string {
+  const complete = item.value >= item.target; const value = Math.min(item.value, item.target);
+  return `<div class="achievement-row ${complete ? 'is-complete' : ''}"><span class="achievement-icon">${icon(complete ? 'check' : 'trophy')}</span><div><strong>${item.name}</strong><small>${item.description}</small><progress max="${item.target}" value="${value}" aria-label="${item.name}进度"></progress></div><span>${complete ? '已达成' : `${value} / ${item.target}`}</span></div>`;
+}
+
 /** 说明真实计分与各模式的结束条件。 */
 function showHelp(): void {
   openDialog('help', `${dialogHeader('出鞘前，记住三件事')}<div class="help-list"><div>${icon('blade')}<p><strong>划过鲜果，十分到手</strong><span>电脑按住鼠标左键划动；手机和平板直接滑动，也支持多指操作。</span></p></div><div>${icon('trophy')}<p><strong>一刀三果，连斩加分</strong><span>短时间内连续切中至少 3 枚，每枚额外加 5 分。水果切开后不能重复得分。</span></p></div><div>${icon('leaf')}<p><strong>选择你的节奏</strong><span>经典：漏果三次或碰炸弹结束。街机：60 秒，炸弹扣 10 分。禅意：90 秒，无炸弹，不罚漏果。</span></p></div></div><p class="storage-note">游戏中可按 Esc 或空格暂停。切换应用时自动暂停。</p>`);
+  const powers = document.createElement('div'); powers.className = 'power-guide';
+  powers.innerHTML = `<h3>街机特殊果 · 切开即生效</h3>${(Object.keys(POWER_UPS) as PowerUp[]).map((power): string => `<p class="power-${power}"><b>${POWER_UPS[power].name}</b><span>${POWER_UPS[power].description}</span></p>`).join('')}<small>道具可同时生效，同类再次命中刷新时长。缓速不延长本局计时；狂热不会移除已经飞出的炸弹。</small>`;
+  element('.help-list').after(powers);
 }
 
 /** 优先调用浏览器安装提示，否则给出平台对应操作说明。 */
@@ -295,6 +363,7 @@ async function installGame(): Promise<void> {
 function syncOrientation(): void {
   const gate = element<HTMLDialogElement>('#orientation-gate');
   if (portrait.matches) {
+    interruptResume();
     if (game.session.phase === 'playing') { game.pause(); showPause(); }
     if (!gate.open) gate.showModal();
   } else if (gate.open) gate.close();
@@ -331,6 +400,15 @@ function updateSound(): void {
 /** 更新选中模式的菜单最佳纪录。 */
 function updateBest(): void {
   const record = save.records[selectedMode]; element('#best-preview').textContent = record.rounds ? `${record.score} 分` : '未留纪录';
+  for (const mode of Object.keys(MODES) as Mode[]) {
+    const entry = save.records[mode]; element(`#record-${mode}`).textContent = entry.rounds ? `最佳 ${entry.score} 分` : '等待你的第一刀';
+  }
+  const completed = achievements(save).filter((item): boolean => item.value >= item.target).length;
+  element('#achievement-count').textContent = `${completed} / 6`;
+  element('#mode-features').innerHTML = selectedMode === 'arcade'
+    ? (Object.keys(POWER_UPS) as PowerUp[]).map((power): string => `<span class="power-${power}"><b>${POWER_UPS[power].mark}</b>${POWER_UPS[power].name}特殊果</span>`).join('')
+    : selectedMode === 'classic' ? '<span>3 次漏果机会</span><span>避开炸弹</span><span>挑战最高分</span>'
+      : '<span>没有炸弹</span><span>不罚漏果</span><span>放松 90 秒</span>';
 }
 
 /** 存储失败时提示当前会话仍可继续游玩。 */
@@ -354,4 +432,4 @@ registerSW({
   onOfflineReady(): void { element('#offline-status').textContent = '离线就绪 · 放心畅玩'; },
   onRegisterError(error: unknown): void { console.warn('[offline] Offline registration failed.', error); },
 });
-if (import.meta.hot) import.meta.hot.dispose((): void => { game.destroy(); portrait.removeEventListener('change', syncOrientation); });
+if (import.meta.hot) import.meta.hot.dispose((): void => { cancelResume(); game.destroy(); portrait.removeEventListener('change', syncOrientation); window.removeEventListener('blur', interruptResume); });

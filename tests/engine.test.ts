@@ -2,13 +2,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GameEngine, type EngineCallbacks } from '../src/game/engine';
 import { defaultSave } from '../src/storage';
-import type { FruitKind, Point } from '../src/game/rules';
+import type { FruitKind, Point, PowerUp } from '../src/game/rules';
 import { loadAdvancedArt } from '../src/game/advanced-art';
 import { paintLandscape } from '../src/game/art';
 
 vi.mock('../src/game/art', (): object => ({ paintLandscape: vi.fn(), fruitSprite: vi.fn() }));
 vi.mock('../src/game/advanced-art', (): object => ({ loadAdvancedArt: vi.fn() }));
-interface Fruit extends Point { id: number; kind: FruitKind; vx: number; vy: number; radius: number; rotation: number; spin: number }
+interface Fruit extends Point { id: number; kind: FruitKind; vx: number; vy: number; radius: number; rotation: number; spin: number; power?: PowerUp }
 interface EngineProbe {
   fruits: Fruit[];
   strokes: Map<number, { point: Point; count: number; lastHit: number }>;
@@ -19,6 +19,8 @@ interface EngineProbe {
   resize: () => void;
   cut: (from: Point, to: Point, pointer: number) => void;
   endStroke: (pointer: number) => void;
+  spawn: () => void;
+  particles: unknown[];
 }
 let engine: GameEngine;
 let probe: EngineProbe;
@@ -61,6 +63,38 @@ beforeEach((): void => {
 afterEach((): void => { engine.destroy(); vi.unstubAllGlobals(); });
 
 describe('引擎真实时间', (): void => {
+  it('真实切割特殊果触发双倍，特殊果自身计分只发生一次', (): void => {
+    engine.start('arcade'); probe.fruits = [{ ...fruit(1, 100), power: 'double' }];
+    probe.strokes.set(1, { point: { x: 50, y: 200 }, count: 0, lastHit: 0 });
+    probe.cut({ x: 50, y: 200 }, { x: 150, y: 200 }, 1);
+    probe.cut({ x: 50, y: 200 }, { x: 150, y: 200 }, 1);
+    expect(engine.session.score).toBe(20); expect(engine.session.effects.double).toBe(6);
+  });
+  it('缓速特殊果不打断同一刀中的普通果连斩', (): void => {
+    engine.start('arcade'); probe.fruits = [fruit(1, 100), { ...fruit(2, 160), power: 'freeze' }, fruit(3, 220)];
+    probe.strokes.set(1, { point: { x: 50, y: 200 }, count: 0, lastHit: 0 });
+    probe.cut({ x: 50, y: 200 }, { x: 260, y: 200 }, 1); probe.endStroke(1);
+    expect(engine.session.score).toBe(45); expect(engine.session.bestCombo).toBe(3);
+  });
+  it('双倍到期前兑现未抬手的连斩，抬手不重复结算', (): void => {
+    engine.start('arcade'); engine.session.activate('double'); engine.session.effects.double = 0.01;
+    probe.strokes.set(1, { point: { x: 50, y: 200 }, count: 3, lastHit: 0 });
+    probe.update(0.02); expect(engine.session.score).toBe(30);
+    probe.endStroke(1); expect(engine.session.score).toBe(30);
+  });
+  it('缓速只减慢物理，真实时间照常推进', (): void => {
+    engine.start('arcade'); probe.fruits = [{ ...fruit(1, 100), vx: 100 }]; engine.session.activate('freeze');
+    probe.update(0.02); expect(probe.fruits[0].x).toBeCloseTo(101.1); expect(engine.session.elapsed).toBe(0.02);
+  });
+  it('狂热不生成炸弹，单波严格限制在二十枚以内', (): void => {
+    engine.start('arcade'); engine.session.tick(10); engine.session.activate('frenzy');
+    probe.fruits = Array.from({ length: 19 }, (_, id): Fruit => fruit(id, 100)); probe.spawn();
+    expect(probe.fruits).toHaveLength(20); expect(probe.fruits.some((item): boolean => item.kind === 'bomb')).toBe(false);
+  });
+  it('关闭果汁特效后不产生粒子，切果得分照常', (): void => {
+    engine.start('zen'); engine.settings.particles = false; pendingCombo();
+    expect(probe.particles).toHaveLength(0);
+  });
   it.each([20, 30, 60])('%i FPS 下街机仍在实际六十秒结束', (fps: number): void => {
     engine.start('arcade'); probe.lastTime = 1000;
     for (let i = 1; i <= fps * 60 + 1; i++) probe.frame(1000 + i * 1000 / fps);

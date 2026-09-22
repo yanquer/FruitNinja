@@ -387,3 +387,84 @@ test('水果入口支持点击和方向键选择，减少动态时布局稳定',
   await page.getByRole('button', { name: '开始游戏' }).click();
   await expect(page.locator('#round-mode')).toHaveText('禅意模式');
 });
+
+// 通过界面恢复验证准备阶段和真实对局分离，避免应用切换后后台自动出刀。
+test('恢复倒计时冻结游戏和道具，失焦取消，三秒后可继续', async ({ page }): Promise<void> => {
+  await openGame(page); await page.getByText('街机模式', { exact: true }).click();
+  await page.getByRole('button', { name: '开始游戏' }).click();
+  await page.evaluate(async (): Promise<void> => {
+    const { game } = await import(document.querySelector<HTMLScriptElement>('script[src*="/src/main.ts"]')!.src);
+    game.session.activate('double');
+  });
+  await page.getByRole('button', { name: '暂停游戏' }).click();
+  const before = await page.evaluate(async (): Promise<number[]> => {
+    const { game } = await import(document.querySelector<HTMLScriptElement>('script[src*="/src/main.ts"]')!.src);
+    return [game.session.elapsed, game.session.effects.double];
+  });
+  await page.getByRole('button', { name: '继续游戏' }).click();
+  await expect(page.locator('#resume-countdown')).toBeVisible(); await page.waitForTimeout(300);
+  const after = await page.evaluate(async (): Promise<number[]> => {
+    const { game } = await import(document.querySelector<HTMLScriptElement>('script[src*="/src/main.ts"]')!.src);
+    return [game.session.elapsed, game.session.effects.double];
+  });
+  expect(after).toEqual(before);
+  await page.evaluate((): void => { window.dispatchEvent(new Event('blur')); });
+  await expect(page.locator('#resume-countdown')).toBeHidden();
+  await page.getByRole('button', { name: '继续游戏' }).click();
+  await expect(page.locator('#resume-countdown')).toBeHidden({ timeout: 5000 });
+  expect(await page.evaluate(async (): Promise<string> => {
+    const { game } = await import(document.querySelector<HTMLScriptElement>('script[src*="/src/main.ts"]')!.src); return game.session.phase;
+  })).toBe('playing');
+});
+
+test('完成对局解锁成就且刷新保留，空状态进度可读取', async ({ page }): Promise<void> => {
+  await openGame(page); await page.getByRole('button', { name: /成就/ }).click();
+  await expect(page.locator('.achievement-row')).toHaveCount(6);
+  await expect(page.getByRole('progressbar', { name: '初入道场进度' })).toHaveAttribute('value', '0');
+  await page.getByRole('button', { name: '关闭', exact: true }).click();
+  await page.getByRole('button', { name: '开始游戏' }).click();
+  await page.evaluate(async (): Promise<void> => {
+    const { game } = await import(document.querySelector<HTMLScriptElement>('script[src*="/src/main.ts"]')!.src); game.session.bomb();
+  });
+  await expect(page.locator('.result-unlocks')).toContainText('初入道场');
+  await page.reload(); await expect(page.locator('#achievement-count')).toHaveText('1 / 6');
+  await page.getByRole('button', { name: /成就/ }).click();
+  await expect(page.locator('.achievement-row').filter({ hasText: '初入道场' })).toContainText('已达成');
+});
+
+test('真实特殊果切割显示道具状态，玩法解释可找到，时间进度可读取', async ({ page }): Promise<void> => {
+  await openGame(page); await page.getByText('街机模式', { exact: true }).click();
+  await expect(page.locator('#mode-features')).toContainText('双倍特殊果');
+  await page.getByRole('button', { name: '开始游戏' }).click();
+  await page.evaluate(async (): Promise<void> => {
+    const { game } = await import(document.querySelector<HTMLScriptElement>('script[src*="/src/main.ts"]')!.src);
+    cancelAnimationFrame(game.frameId);
+    game.fruits = [{ id: 1, x: 240, y: 200, kind: 'orange', power: 'double', radius: 30, vx: 0, vy: 0, spin: 0, rotation: 0 }];
+  });
+  await page.mouse.move(180, 200); await page.mouse.down(); await page.mouse.move(300, 200); await page.mouse.up();
+  await page.evaluate(async (): Promise<void> => {
+    const { game } = await import(document.querySelector<HTMLScriptElement>('script[src*="/src/main.ts"]')!.src); game.frame(performance.now());
+  });
+  await expect(page.locator('#score')).toHaveText('20');
+  await expect(page.locator('#power-status')).toContainText('双倍');
+  await expect(page.getByRole('progressbar', { name: '本局剩余时间' })).toBeVisible();
+  await page.getByRole('button', { name: '暂停游戏' }).click(); await page.getByRole('button', { name: '返回道场' }).click();
+  await page.getByRole('button', { name: '玩法', exact: true }).click();
+  await expect(page.locator('.power-guide')).toContainText('不会移除已经飞出的炸弹');
+});
+
+// 设置浮层会接管暂停状态，不允许先前的恢复计时器穿透弹窗。
+test('恢复准备中打开设置会取消倒计时，关闭后重新准备', async ({ page }): Promise<void> => {
+  await page.setViewportSize({ width: 1024, height: 768 }); await openGame(page);
+  await page.getByRole('button', { name: '开始游戏' }).click();
+  await page.getByRole('button', { name: '暂停游戏' }).click();
+  await page.getByRole('button', { name: '继续游戏' }).click();
+  await page.getByRole('button', { name: '游戏设置' }).click();
+  await expect(page.locator('#resume-countdown')).toBeHidden();
+  await page.waitForTimeout(3100);
+  expect(await page.evaluate(async (): Promise<string> => {
+    const { game } = await import(document.querySelector<HTMLScriptElement>('script[src*="/src/main.ts"]')!.src); return game.session.phase;
+  })).toBe('paused');
+  await page.getByRole('button', { name: '关闭', exact: true }).click();
+  await expect(page.locator('#resume-countdown')).toBeVisible();
+});

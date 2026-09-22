@@ -122,18 +122,18 @@ export function paintLandscape(canvas: HTMLCanvasElement, width: number, height:
   if (style === 'advanced' && paintAdvancedLandscape(canvas, width, height)) return;
   canvas.width = width; canvas.height = height; const ctx = canvas.getContext('2d')!;
   ctx.fillStyle = '#402719'; ctx.fillRect(0, 0, width, height);
-  const plank = Math.max(85, width / 11);
+  const plank = Math.max(105, width / 8);
   for (let index = 0; index < Math.ceil(width / plank); index++) {
     const x = index * plank;
     const tone = ctx.createLinearGradient(x, 0, x + plank, 0);
-    tone.addColorStop(0, '#29180f'); tone.addColorStop(0.035, '#64422a');
-    tone.addColorStop(0.4, index % 2 ? '#57361f' : '#624128'); tone.addColorStop(1, '#3c2416');
+    tone.addColorStop(0, '#29180f'); tone.addColorStop(0.035, '#503521');
+    tone.addColorStop(0.4, index % 2 ? '#463020' : '#4d3524'); tone.addColorStop(1, '#3c2416');
     ctx.fillStyle = tone; ctx.fillRect(x, 0, plank, height);
     ctx.save(); ctx.beginPath(); ctx.rect(x + 3, 0, plank - 5, height); ctx.clip();
     // 固定正弦纹路在缩放与刷新后保持一致，不为纹理分配随机噪声图像。
     for (let grain = 0; grain < 46; grain++) {
       const gx = x + grain * plank / 46;
-      ctx.strokeStyle = grain % 3 ? '#e1a86a0c' : '#1a0a0830'; ctx.lineWidth = grain % 4 ? 0.8 : 1.8;
+      ctx.strokeStyle = grain % 3 ? '#e1a86a08' : '#1a0a081c'; ctx.lineWidth = grain % 4 ? 0.8 : 1.8;
       ctx.beginPath();
       for (let y = -20; y <= height + 20; y += 12) {
         const bend = Math.sin(y / 110 + index * 2 + grain * 0.11) * 5 + Math.sin(y / 43 + grain * 0.08) * 1.5;

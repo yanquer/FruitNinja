@@ -27,6 +27,25 @@ describe('轨迹碰撞', (): void => {
 });
 
 describe('单局状态与计分', (): void => {
+  it('街机双倍同时作用于切果与连斩，炸弹仍只扣十分', (): void => {
+    const game = new Session(); game.start('arcade'); game.activate('double');
+    game.slice(); game.slice(); game.slice(); expect(game.combo(3)).toBe(30);
+    expect(game.score).toBe(90); game.bomb(); expect(game.score).toBe(80);
+  });
+  it('道具各自计时，同类刷新，暂停冻结，重新开始清空', (): void => {
+    const game = new Session(); game.start('arcade'); game.activate('freeze'); game.tick(2);
+    game.activate('double'); game.activate('freeze');
+    expect(game.effects).toEqual({ freeze: 6, double: 6, frenzy: 0 });
+    game.pause(); game.tick(100); game.activate('frenzy');
+    expect(game.effects).toEqual({ freeze: 6, double: 6, frenzy: 0 });
+    game.resume(); game.tick(6); expect(game.multiplier).toBe(1);
+    game.activate('frenzy'); game.start('zen'); expect(game.effects.frenzy).toBe(0);
+    game.activate('double'); game.slice(); expect(game.score).toBe(10);
+  });
+  it('缓速不延长街机倒计时，结束后不可激活道具', (): void => {
+    const game = new Session(); game.start('arcade'); game.tick(59); game.activate('freeze'); game.tick(1);
+    expect(game.phase).toBe('over'); game.activate('double'); expect(game.multiplier).toBe(1);
+  });
   it('三枚起算连斩，额外每枚五分', (): void => {
     expect(comboBonus(2)).toBe(0); expect(comboBonus(3)).toBe(15); expect(comboBonus(8)).toBe(40);
   });
