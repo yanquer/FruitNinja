@@ -46,7 +46,7 @@ npm run preview
 
 ### Android APK
 
-APK 将同一套游戏代码、字体及两套美术素材装入应用，支持本地离线运行，手机固定横屏（可左右翻转）。应用名为“果切道场”，包名为 `com.fruitdojo.game`，支持 Android 7.0 及以上。APK 内的战绩与设置独立于浏览器 PWA。
+APK 将同一套游戏代码、字体及两套美术素材装入应用，支持本地离线运行，手机固定横屏（可左右翻转），默认隐藏系统状态栏与导航栏。应用名为“果切道场”，包名为 `com.fruitdojo.game`，支持 Android 7.0 及以上。APK 内的战绩与设置独立于浏览器 PWA。
 
 构建需要 Node.js 22.12+、JDK 21、Android SDK 36，将 `JAVA_HOME` 指向 JDK 21，并在本机 `android/local.properties` 中配置 `sdk.dir`；该本机配置不进入版本控制。首次构建需要联网下载依赖。
 
