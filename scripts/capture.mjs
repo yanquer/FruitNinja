@@ -8,9 +8,24 @@ try {
     const page = await browser.newPage({ viewport: { width, height }, isMobile: touch, hasTouch: touch, deviceScaleFactor: 1, reducedMotion: 'reduce' });
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
-    await page.goto('http://localhost:5173'); await page.evaluate(() => document.fonts.ready); await page.waitForFunction(() => !document.querySelector('#app').inert);
+    await page.goto(process.argv[2] ?? 'http://localhost:5173'); await page.evaluate(() => document.fonts.ready); await page.waitForFunction(() => !document.querySelector('#app').inert);
     await page.screenshot({ path: `.impeccable/review/${name}.png`, fullPage: true });
     console.log(JSON.stringify({ name, errors, overflow: await page.evaluate(() => document.documentElement.scrollWidth > innerWidth) }));
+    if (name !== 'mobile') {
+      await page.getByRole('button', { name: '自由切果', exact: true }).click();
+      await page.getByRole('button', { name: '刀刃收藏', exact: true }).click();
+      await page.getByRole('radio', { name: /霜月/ }).check();
+      await page.screenshot({ path: `.impeccable/review/${name}-armory.png` });
+      await page.getByRole('button', { name: '关闭', exact: true }).click();
+      await page.getByRole('button', { name: '开始游戏' }).click();
+      await page.evaluate(async () => {
+        const { game } = await import(document.querySelector('script[src*="/src/main.ts"]').src);
+        game.session.slice(); game.session.bomb();
+      });
+      await page.locator('.blade-reward').waitFor();
+      await page.screenshot({ path: `.impeccable/review/${name}-result.png` });
+      await page.getByRole('button', { name: '返回道场', exact: true }).click();
+    }
     if (name === 'desktop' || name === 'landscape') {
       await page.getByText('街机模式', { exact: true }).click();
       await page.screenshot({ path: `.impeccable/review/${name}-arcade.png` });

@@ -6,8 +6,78 @@ async function openGame(page: Page): Promise<string[]> {
   const errors: string[] = [];
   page.on('pageerror', (error: Error): void => { errors.push(error.message); });
   await page.goto('/'); await expect(page.getByRole('heading', { name: '果切道场' })).toBeVisible();
+  await page.getByRole('button', { name: '自由切果', exact: true }).click();
   return errors;
 }
+
+test('刀刃收藏支持未解锁预览、首局奖励、装备和刷新恢复', async ({ page }): Promise<void> => {
+  const errors = await openGame(page);
+  await page.getByRole('button', { name: '刀刃收藏', exact: true }).click();
+  await page.getByRole('radio', { name: /竹影/ }).focus(); await page.keyboard.press('ArrowDown');
+  await expect(page.locator('#blade-title')).toHaveText('霜月');
+  await expect(page.getByRole('progressbar', { name: '霜月解锁进度' })).toHaveAttribute('value', '0');
+  await expect(page.getByRole('button', { name: '完成目标后解锁' })).toBeDisabled();
+  await page.getByRole('button', { name: '关闭', exact: true }).click();
+  await expect(page.getByRole('button', { name: '刀刃收藏', exact: true })).toBeFocused();
+  await page.getByRole('button', { name: '开始游戏' }).click();
+  await page.evaluate(async (): Promise<void> => {
+    const { game } = await import(document.querySelector<HTMLScriptElement>('script[src*="/src/main.ts"]')!.src); game.session.bomb();
+  });
+  await page.getByRole('button', { name: /新刀刃解锁 · 霜月/ }).click();
+  await page.getByRole('radio', { name: /霜月/ }).check();
+  await page.getByRole('button', { name: '装备霜月' }).click();
+  await expect(page.locator('#equip-status')).toContainText('已装备霜月');
+  await page.getByRole('button', { name: '关闭', exact: true }).click();
+  await expect(page.locator('#equipped-name')).toHaveText('霜月');
+  await page.reload(); await expect(page.locator('#equipped-name')).toHaveText('霜月');
+  expect(errors).toEqual([]);
+});
+
+test('局内纪录目标固定，结算展示提高的真实分数', async ({ page }): Promise<void> => {
+  await openGame(page);
+  await page.evaluate(async (): Promise<void> => {
+    const { updateSave, defaultSave } = await import('/src/storage.ts');
+    await updateSave(defaultSave(), (save: ReturnType<typeof defaultSave>): void => { save.records.zen = { score: 50, combo: 1, rounds: 1 }; });
+  });
+  await page.reload(); await page.getByRole('button', { name: '自由切果', exact: true }).click(); await page.getByText('禅意模式', { exact: true }).click();
+  await page.getByRole('button', { name: '开始游戏' }).click();
+  await expect(page.locator('#high-score')).toHaveText('历史最佳 50');
+  await expect(page.locator('#record-target')).toContainText('再得 51 分');
+  await page.evaluate(async (): Promise<void> => {
+    const { game } = await import(document.querySelector<HTMLScriptElement>('script[src*="/src/main.ts"]')!.src);
+    for (let index = 0; index < 6; index++) game.session.slice();
+  });
+  await expect(page.locator('#record-target')).toHaveText('新纪录，继续出刀！');
+  await expect(page.locator('#high-score')).toHaveText('历史最佳 50');
+  await expect(page.locator('#record-announcement')).toHaveText('已突破历史纪录！');
+  await page.evaluate(async (): Promise<void> => {
+    const { game } = await import(document.querySelector<HTMLScriptElement>('script[src*="/src/main.ts"]')!.src); game.session.tick(90);
+  });
+  await expect(page.locator('.result-comparison')).toHaveText('比原纪录提高 10 分');
+});
+
+test('短横屏收藏入口不重叠底栏，收藏与结算操作均可触达', async ({ page }): Promise<void> => {
+  await page.setViewportSize({ width: 568, height: 320 }); await openGame(page);
+  const armory = await page.locator('#armory').boundingBox(); const footer = await page.locator('.menu-bottom').boundingBox();
+  expect(armory!.y + armory!.height).toBeLessThanOrEqual(footer!.y);
+  await page.getByRole('button', { name: '刀刃收藏', exact: true }).click();
+  await page.getByRole('radio', { name: /花信/ }).check();
+  await expect(page.locator('#blade-title')).toHaveText('花信');
+  await expect(page.locator('#equip-blade')).toBeInViewport();
+  const equipBox = await page.locator('#equip-blade').boundingBox(); const collection = await page.locator('#dialog').boundingBox();
+  expect(equipBox!.y + equipBox!.height).toBeLessThanOrEqual(collection!.y + collection!.height);
+  await page.getByRole('button', { name: '关闭', exact: true }).click();
+  await page.getByRole('button', { name: '开始游戏' }).click();
+  await page.evaluate(async (): Promise<void> => {
+    const { game } = await import(document.querySelector<HTMLScriptElement>('script[src*="/src/main.ts"]')!.src); game.session.bomb();
+  });
+  await expect(page.locator('#again')).toBeVisible();
+  await expect(page.locator('#again')).toBeInViewport();
+  const againBox = await page.locator('#again').boundingBox(); const result = await page.locator('#dialog').boundingBox();
+  expect(againBox!.y + againBox!.height).toBeLessThanOrEqual(result!.y + result!.height);
+  await page.getByRole('button', { name: '返回道场', exact: true }).click(); await expect(page.locator('#menu')).toBeVisible();
+  expect(await page.evaluate((): boolean => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
 
 /** 暂缓一次真实数据库连接回调，允许精确复现存档与用户导航的竞争。 */
 async function delayNextSave(page: Page): Promise<void> {
@@ -181,6 +251,7 @@ test('基础版默认选中，高级美术可选且其他设置正常保存', as
   await expect(page.locator('#setting-particles')).not.toBeChecked();
   expect(await page.evaluate((): boolean => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByRole('button', { name: '关闭', exact: true }).click();
+  await page.getByRole('button', { name: '自由切果', exact: true }).click();
   await page.getByRole('button', { name: '开始游戏' }).click();
   await expect(page.getByRole('button', { name: '暂停游戏' })).toBeVisible();
   expect(errors).toEqual([]);
@@ -353,6 +424,7 @@ test('竖屏展示方向引导且不能关闭，横屏后可正常开局', async
   await page.keyboard.press('Space');
   await expect(page.locator('#hud')).toBeHidden();
   await page.setViewportSize({ width: 844, height: 390 }); await expect(gate).not.toBeVisible();
+  await page.getByRole('button', { name: '自由切果', exact: true }).click();
   await page.getByRole('button', { name: '开始游戏' }).click();
   await expect(page.locator('#hud')).toBeVisible();
 });
@@ -467,4 +539,107 @@ test('恢复准备中打开设置会取消倒计时，关闭后重新准备', as
   })).toBe('paused');
   await page.getByRole('button', { name: '关闭', exact: true }).click();
   await expect(page.locator('#resume-countdown')).toBeVisible();
+});
+
+/** 从默认修行入口开始一关，等待真实准备倒计时结束。 */
+async function startJourney(page: Page): Promise<void> {
+  await page.getByRole('button', { name: '开始修行', exact: true }).click();
+  await expect(page.locator('#level-ready')).toBeVisible();
+  await expect(page.locator('#level-ready')).toBeHidden({ timeout: 5000 });
+}
+
+test('修行首页按章节展示锁定关卡，小横屏完整显示目标与详情', async ({ page }): Promise<void> => {
+  await page.setViewportSize({ width: 568, height: 320 });
+  await page.goto('/'); await expect(page.locator('#app')).not.toHaveAttribute('inert', '');
+  await expect(page.locator('#journey-panel')).toBeVisible();
+  await expect(page.locator('.level-node')).toHaveCount(4);
+  await expect(page.locator('#journey-progress')).toHaveText('0 / 12');
+  await page.getByRole('button', { name: /第 2 关 连成一线/ }).click();
+  await expect(page.locator('#start-level')).toBeDisabled();
+  await page.getByRole('button', { name: '关卡详情' }).click();
+  await expect(page.locator('#dialog')).toContainText('达成 3 连斩');
+  await expect(page.locator('#dialog')).toContainText('420 分且无触雷');
+  await page.getByRole('button', { name: '关闭', exact: true }).click();
+  await page.getByRole('button', { name: /第 1 关 第一刀/ }).click();
+  const footer = await page.locator('.menu-bottom').boundingBox();
+  for (const selector of ['#start-level', '#level-info', '#armory']) {
+    const box = await page.locator(selector).boundingBox(); expect(box!.y + box!.height).toBeLessThanOrEqual(footer!.y);
+  }
+  await page.getByRole('button', { name: /^月林/ }).click();
+  await expect(page.locator('#level-map')).toContainText('出师一刀');
+  await expect(page.locator('#start-level')).toBeDisabled();
+});
+
+test('关卡使用真实指针切果，局内目标更新且暂停冻结波次', async ({ page, isMobile }): Promise<void> => {
+  const errors = await openGame(page); await page.getByRole('button', { name: '修行之路', exact: true }).click();
+  await startJourney(page); await expect(page.locator('#level-hud-name')).toHaveText('竹庭 · 第一刀');
+  const fruit = await flyingFruit(page);
+  if (isMobile) await page.touchscreen.tap(fruit.x, fruit.y);
+  else { await page.mouse.move(fruit.x - 45, fruit.y); await page.mouse.down(); await page.mouse.move(fruit.x + 45, fruit.y, { steps: 3 }); await page.mouse.up(); }
+  await expect.poll(async (): Promise<number> => Number(await page.locator('#score').textContent())).toBeGreaterThanOrEqual(10);
+  await expect(page.locator('#level-objectives')).not.toContainText('水果 0 / 12');
+  await page.getByRole('button', { name: '暂停游戏' }).click();
+  const before = await page.locator('#wave-status').textContent(); await page.waitForTimeout(250);
+  expect(await page.locator('#wave-status').textContent()).toBe(before); expect(errors).toEqual([]);
+});
+
+test('关卡通关保存星级、开放下一关并与自由模式战绩独立', async ({ page }): Promise<void> => {
+  await page.goto('/'); await expect(page.locator('#app')).not.toHaveAttribute('inert', ''); await startJourney(page);
+  await page.evaluate(async (): Promise<void> => {
+    const { game } = await import(document.querySelector<HTMLScriptElement>('script[src*="/src/main.ts"]')!.src);
+    for (let index = 0; index < 12; index++) game.session.slice();
+    game.session.combo(3); game.session.tick(24);
+  });
+  await expect(page.locator('#dialog')).toContainText('这一程，过关。');
+  await expect(page.getByLabel('本局 1 星')).toBeVisible();
+  await expect(page.locator('.result-unlocks')).toContainText('霜月');
+  await page.getByRole('button', { name: '下一关', exact: true }).click();
+  await expect(page.locator('#ready-name')).toHaveText('连成一线');
+  await page.reload(); await expect(page.locator('#journey-progress')).toHaveText('1 / 12');
+  await expect(page.locator('[data-level="bamboo-2"]')).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: /我的战绩/ }).click();
+  await expect(page.getByRole('row').filter({ hasText: '街机模式' }).locator('td').last()).toHaveText('0');
+  await expect(page.getByRole('table', { name: '修行关卡' })).toContainText('第一刀');
+  await expect(page.locator('#dialog')).toContainText('12 枚水果');
+});
+
+test('未达目标不会开放下一关，开局准备失焦后不会后台恢复', async ({ page }): Promise<void> => {
+  await page.goto('/'); await expect(page.locator('#app')).not.toHaveAttribute('inert', '');
+  await page.getByRole('button', { name: '开始修行', exact: true }).click();
+  await page.evaluate((): void => { window.dispatchEvent(new Event('blur')); });
+  await expect(page.locator('#level-ready')).toBeHidden();
+  await page.waitForTimeout(3100);
+  await expect(page.getByRole('button', { name: '继续游戏' })).toBeVisible();
+  await page.getByRole('button', { name: '继续游戏' }).click();
+  await expect(page.locator('#resume-countdown')).toBeHidden({ timeout: 5000 });
+  await page.evaluate(async (): Promise<void> => {
+    const { game } = await import(document.querySelector<HTMLScriptElement>('script[src*="/src/main.ts"]')!.src); game.session.tick(24);
+  });
+  await expect(page.getByLabel('本局 0 星')).toBeVisible();
+  await expect(page.locator('.level-result-review')).toContainText('还差 12 枚水果');
+  await page.getByRole('button', { name: '修行路线', exact: true }).click();
+  await page.getByRole('button', { name: /第 2 关 连成一线/ }).click();
+  await expect(page.locator('#start-level')).toBeDisabled();
+});
+
+test('关卡存储失败如实展示，原始错误可诊断且恢复后次数不重复', async ({ page }): Promise<void> => {
+  const warnings: string[] = []; page.on('console', (message): void => { if (message.type() === 'warning') warnings.push(message.text()); });
+  await page.goto('/'); await expect(page.locator('#app')).not.toHaveAttribute('inert', ''); await startJourney(page);
+  await page.evaluate(async (): Promise<void> => {
+    const original = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (...args: Parameters<IDBObjectStore['put']>): IDBRequest<IDBValidKey> {
+      IDBObjectStore.prototype.put = original; void args; throw new DOMException('Journey quota probe', 'QuotaExceededError');
+    };
+    const { game } = await import(document.querySelector<HTMLScriptElement>('script[src*="/src/main.ts"]')!.src);
+    for (let index = 0; index < 12; index++) game.session.slice(); game.session.tick(24);
+  });
+  await expect(page.locator('#dialog')).toContainText('保存失败，进度暂存于当前会话');
+  expect(warnings.some((message: string): boolean => message.includes('Journey quota probe'))).toBe(true);
+  await page.getByRole('button', { name: '修行路线', exact: true }).click();
+  await page.getByRole('button', { name: /我的战绩/ }).click(); await expect(page.locator('#app')).toHaveAttribute('aria-busy', 'false');
+  await page.reload(); await expect(page.locator('#journey-progress')).toHaveText('1 / 12');
+  const attempts = await page.evaluate(async (): Promise<number> => {
+    const { defaultSave, updateSave } = await import('/src/storage.ts'); const save = defaultSave(); await updateSave(save, (): void => {}); return save.journey['bamboo-1'].attempts;
+  });
+  expect(attempts).toBe(1);
 });

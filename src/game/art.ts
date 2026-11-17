@@ -1,4 +1,4 @@
-// 原创程序化游戏美术：预渲染水果、果肉切面与木质场景，降低逐帧开销。
+// 原创程序化游戏美术：预渲染水果、果肉切面与青木场景，降低逐帧开销。
 import type { FruitKind } from './rules';
 import type { ArtStyle } from '../storage';
 import { advancedSprite, paintAdvancedLandscape } from './advanced-art';
@@ -117,23 +117,23 @@ export function fruitSprite(kind: FruitKind, cut = false, style: ArtStyle = 'bas
   sprites.set(key, canvas); return canvas;
 }
 
-/** 绘制经典木质道场，仅在尺寸或美术变化时生成纹理，避免逐帧开销。 */
+/** 绘制青木道场，仅在尺寸或美术变化时生成纹理，避免逐帧开销。 */
 export function paintLandscape(canvas: HTMLCanvasElement, width: number, height: number, style: ArtStyle = 'basic'): void {
   if (style === 'advanced' && paintAdvancedLandscape(canvas, width, height)) return;
   canvas.width = width; canvas.height = height; const ctx = canvas.getContext('2d')!;
-  ctx.fillStyle = '#402719'; ctx.fillRect(0, 0, width, height);
+  ctx.fillStyle = '#19382f'; ctx.fillRect(0, 0, width, height);
   const plank = Math.max(105, width / 8);
   for (let index = 0; index < Math.ceil(width / plank); index++) {
     const x = index * plank;
     const tone = ctx.createLinearGradient(x, 0, x + plank, 0);
-    tone.addColorStop(0, '#29180f'); tone.addColorStop(0.035, '#503521');
-    tone.addColorStop(0.4, index % 2 ? '#463020' : '#4d3524'); tone.addColorStop(1, '#3c2416');
+    tone.addColorStop(0, '#102920'); tone.addColorStop(0.035, '#2c493b');
+    tone.addColorStop(0.4, index % 2 ? '#244335' : '#274839'); tone.addColorStop(1, '#1a382c');
     ctx.fillStyle = tone; ctx.fillRect(x, 0, plank, height);
     ctx.save(); ctx.beginPath(); ctx.rect(x + 3, 0, plank - 5, height); ctx.clip();
     // 固定正弦纹路在缩放与刷新后保持一致，不为纹理分配随机噪声图像。
     for (let grain = 0; grain < 46; grain++) {
       const gx = x + grain * plank / 46;
-      ctx.strokeStyle = grain % 3 ? '#e1a86a08' : '#1a0a081c'; ctx.lineWidth = grain % 4 ? 0.8 : 1.8;
+      ctx.strokeStyle = grain % 3 ? '#c7d8b708' : '#061c151c'; ctx.lineWidth = grain % 4 ? 0.8 : 1.8;
       ctx.beginPath();
       for (let y = -20; y <= height + 20; y += 12) {
         const bend = Math.sin(y / 110 + index * 2 + grain * 0.11) * 5 + Math.sin(y / 43 + grain * 0.08) * 1.5;
@@ -142,19 +142,19 @@ export function paintLandscape(canvas: HTMLCanvasElement, width: number, height:
       ctx.stroke();
     }
     for (let ring = 1; ring <= 6; ring++) {
-      ctx.strokeStyle = '#21110b35'; ctx.lineWidth = 1.2; ctx.beginPath();
+      ctx.strokeStyle = '#0a251a35'; ctx.lineWidth = 1.2; ctx.beginPath();
       ctx.ellipse(x + plank * .57, height * ((index * .37 + .21) % 1), ring * 3, ring * 12, .08, 0, TAU); ctx.stroke();
     }
     ctx.restore();
-    ctx.fillStyle = '#190e09'; ctx.fillRect(x, 0, 2, height);
-    ctx.fillStyle = '#c3914e20'; ctx.fillRect(x + 2, 0, 1, height);
+    ctx.fillStyle = '#0c251c'; ctx.fillRect(x, 0, 2, height);
+    ctx.fillStyle = '#c1d3a020'; ctx.fillRect(x + 2, 0, 1, height);
   }
   const light = ctx.createRadialGradient(width * .55, height * .42, 20, width * .5, height * .45, width * .7);
-  light.addColorStop(0, '#ad733011'); light.addColorStop(.5, '#170a0720'); light.addColorStop(1, '#120805c4');
+  light.addColorStop(0, '#b6d59811'); light.addColorStop(.5, '#071d1420'); light.addColorStop(1, '#061b13d4');
   ctx.fillStyle = light; ctx.fillRect(0, 0, width, height);
   // 两侧少量果汁印记承托街机主题，中央切割区保持清楚。
   for (let drop = 0; drop < 22; drop++) {
     const side = drop % 2 ? .96 : .035; const radius = 3 + drop % 5 * 3;
-    ellipse(ctx, width * side + Math.sin(drop * 2) * 38, height * ((drop * .137) % 1), radius, radius * .8, drop % 3 ? '#d9662620' : '#b7272428', drop);
+    ellipse(ctx, width * side + Math.sin(drop * 2) * 38, height * ((drop * .137) % 1), radius, radius * .8, drop % 3 ? '#c4d49a0d' : '#ce936c12', drop);
   }
 }

@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { bombPenalty, comboBonus, segmentCircleEntry, segmentHitsCircle } from '../src/game/rules';
 import { Session } from '../src/game/session';
+import { LEVELS, levelStars, levelUnlocked, levelWave, recommendedLevel } from '../src/game/levels';
 
 describe('轨迹碰撞', (): void => {
   it('按圆边界首次接触位置排序，支持起点在圆内和反向划动', (): void => {
@@ -23,6 +24,50 @@ describe('轨迹碰撞', (): void => {
   it('静止指针命中圆内且不会产生除零', (): void => {
     expect(segmentHitsCircle({ x: 5, y: 5 }, { x: 5, y: 5 }, { x: 5, y: 5 }, 20)).toBe(true);
     expect(segmentHitsCircle({ x: 50, y: 50 }, { x: 50, y: 50 }, { x: 5, y: 5 }, 20)).toBe(false);
+  });
+});
+
+describe('十二关修行规则', (): void => {
+  it('只开放首关，通过前一关后顺序开放，推荐进度来自实际星级', (): void => {
+    expect(LEVELS).toHaveLength(12); expect(new Set(LEVELS.map((level): string => level.id)).size).toBe(12);
+    expect(LEVELS.filter((level): boolean => levelUnlocked(level, {}))).toEqual([LEVELS[0]]);
+    const records = { [LEVELS[0].id]: { stars: 1, score: 120, combo: 2, attempts: 1 } };
+    expect(levelUnlocked(LEVELS[1], records)).toBe(true); expect(levelUnlocked(LEVELS[2], records)).toBe(false);
+    expect(recommendedLevel(records)).toBe(LEVELS[1]);
+  });
+  it('同一波次可重现，首关没有炸弹和道具，教学按章节逐步暴露', (): void => {
+    for (const level of LEVELS) for (let wave = 0; wave < 10; wave++) {
+      expect(levelWave(level, wave)).toEqual(levelWave(level, wave));
+      expect(levelWave(level, wave).count).toBeLessThanOrEqual(5);
+    }
+    expect(LEVELS.slice(0, 3).every((level): boolean => !level.bombs && !level.powers.length)).toBe(true);
+    expect(LEVELS[5].powers).toEqual(['freeze']); expect(LEVELS[6].powers).toEqual(['double']);
+  });
+  it('关卡暂停冻结、漏果可继续、触雷三次结束，重开恢复完整状态', (): void => {
+    const game = new Session(); game.start('arcade', LEVELS[3]);
+    for (let index = 0; index < 8; index++) game.miss();
+    expect(game.misses).toBe(8); expect(game.phase).toBe('playing');
+    game.pause(); game.bomb(); game.tick(100); expect(game.elapsed).toBe(0); expect(game.bombHits).toBe(0);
+    game.resume(); game.bomb(); game.bomb(); expect(game.phase).toBe('playing'); game.bomb();
+    expect(game.result()).toMatchObject({ levelId: 'bamboo-4', stars: 0, bombHits: 3 });
+    game.start('zen'); expect(game.level).toBeUndefined(); expect(game.bombHits).toBe(0);
+  });
+  it('星级要求时间、双目标与避弹均达标，二星不能掩盖未完成的连斩', (): void => {
+    const level = LEVELS[1];
+    const result = { score: 500, sliced: 30, combo: 3, bombHits: 0, elapsed: 28 };
+    expect(levelStars(level, result)).toBe(3);
+    expect(levelStars(level, { ...result, bombHits: 1 })).toBe(2);
+    expect(levelStars(level, { ...result, score: 180 })).toBe(1);
+    expect(levelStars(level, { ...result, combo: 2 })).toBe(0);
+    expect(levelStars(level, { ...result, sliced: 17 })).toBe(0);
+    expect(levelStars(level, { ...result, elapsed: 27.99 })).toBe(0);
+    expect(levelStars(level, { ...result, bombHits: 3 })).toBe(0);
+  });
+  it('关卡使用独立时长和限定道具，自由模式不会沿用关卡时长', (): void => {
+    const game = new Session(); game.start('arcade', LEVELS[5]); game.activate('double'); expect(game.multiplier).toBe(1);
+    game.activate('freeze'); expect(game.effects.freeze).toBe(6); game.tick(100);
+    expect(game.elapsed).toBe(34); expect(game.phase).toBe('over');
+    game.start('arcade'); expect(game.duration).toBe(60); expect(game.level).toBeUndefined();
   });
 });
 

@@ -2,15 +2,18 @@
 import { FRUITS, JUICE, MODES, POWER_UPS, segmentCircleEntry, type FruitKind, type Mode, type Point, type PowerUp } from './rules';
 import { fruitSprite, paintLandscape } from './art';
 import { Session, type GameResult } from './session';
+import { BLADES, drawBladeSegment } from './blades';
 import { GameAudio } from './audio';
 import type { ArtStyle, Settings } from '../storage';
 import { loadAdvancedArt } from './advanced-art';
+import { levelWave, type Level, type Formation } from './levels';
 interface Fruit extends Point { id: number; kind: FruitKind; vx: number; vy: number; radius: number; rotation: number; spin: number; power?: PowerUp }
 interface Particle extends Point { vx: number; vy: number; life: number; maxLife: number; radius: number; color: string }
 interface Half extends Fruit { side: number; life: number }
 interface Trail extends Point { life: number; pointer: number }
 interface Label extends Point { text: string; life: number; color: string }
 interface Stroke { point: Point; count: number; lastHit: number }
+interface WaveCue { delay: number; index: number; formation: Formation; count: number; bomb: boolean; power?: PowerUp }
 export interface EngineCallbacks { update: (session: Session) => void; end: (result: GameResult) => void; pause: () => void }
 
 /** 驱动一个有界的 Canvas 游戏实例，所有事件和帧循环随实例销毁。 */
@@ -39,6 +42,9 @@ export class GameEngine {
   private didEnd = false;
   private nextPowerAt = 5;
   private powerIndex = 0;
+  private waveIndex = 0;
+  private waveCue: WaveCue | undefined;
+  private comboPulse = 0;
   private artStyle: ArtStyle = 'basic';
   private artRequest = 0;
   private reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -83,10 +89,11 @@ export class GameEngine {
   }
 
   /** 开始新局并清空所有上一局残留效果。 */
-  start(mode: Mode): void {
-    this.session.start(mode); this.fruits = []; this.halves = []; this.particles = []; this.labels = []; this.trails = [];
+  start(mode: Mode, level?: Level): void {
+    this.session.start(mode, level); this.fruits = []; this.halves = []; this.particles = []; this.labels = []; this.trails = [];
     this.strokes.clear(); this.spawnIn = 0.7; this.didEnd = false; this.flash = 0; this.lastTime = 0;
     this.nextPowerAt = 5; this.powerIndex = Math.floor(Math.random() * 3);
+    this.waveIndex = 0; this.waveCue = undefined; this.comboPulse = 0;
     this.audio.enabled = this.settings.sound; this.audio.unlock(); this.audio.tick(); this.callbacks.update(this.session);
   }
   /** 暂停前完成当前连斩，防止抬手事件丢失。 */
@@ -94,7 +101,9 @@ export class GameEngine {
   /** 恢复时重置帧基准，避免将暂停时长算入物理。 */
   resume(): void { this.session.resume(); this.lastTime = 0; this.audio.unlock(); }
   /** 回到标题场景，不为放弃的游戏保存结算。 */
-  menu(): void { this.session.phase = 'menu'; this.strokes.clear(); this.fruits = []; this.trails = []; this.labels = []; }
+  menu(): void { this.session.phase = 'menu'; this.strokes.clear(); this.fruits = []; this.trails = []; this.labels = []; this.waveCue = undefined; }
+  /** 提供波次状态给 HUD，暂停时保留同一个预告。 */
+  get waveStatus(): string { return this.waveCue ? '下一波即将抛出' : `第 ${Math.max(1, this.waveIndex)} 波`; }
   /** 释放本实例的画布观察、输入事件与动画循环。 */
   destroy(): void { this.artRequest++; cancelAnimationFrame(this.frameId); this.abort.abort(); this.observer.disconnect(); }
 
@@ -118,6 +127,8 @@ export class GameEngine {
     if (this.session.phase !== 'playing' || (event.pointerType === 'mouse' && event.button !== 0)) return;
     event.preventDefault(); this.audio.unlock(); this.canvas.setPointerCapture(event.pointerId);
     const point = this.point(event); this.strokes.set(event.pointerId, { point, count: 0, lastHit: this.clock });
+    this.trails = this.trails.filter((trail: Trail): boolean => trail.pointer !== event.pointerId);
+    this.trails.push({ ...point, life: 0.16, pointer: event.pointerId });
     this.cut(point, point, event.pointerId);
   }
   /** 移动时检测整段轨迹并保留有界刀光历史。 */
@@ -143,6 +154,7 @@ export class GameEngine {
     const bonus = this.session.combo(stroke.count);
     if (bonus) {
       this.labels.push({ ...stroke.point, text: `${stroke.count} 连斩  +${bonus}`, life: 1, color: '#e4ef9a' }); this.audio.combo();
+      this.comboPulse = 0.22;
     }
     stroke.count = 0;
   }
@@ -157,10 +169,10 @@ export class GameEngine {
     for (const { fruit } of hits) {
       this.fruits.splice(this.fruits.indexOf(fruit), 1);
       if (fruit.kind === 'bomb') {
-        if (this.session.mode === 'classic') this.settleStrokes();
+        if (this.session.mode === 'classic' || (this.session.level && this.session.bombHits === 2)) this.settleStrokes();
         else this.awardCombo(stroke);
         this.session.bomb(); this.audio.bomb(); this.flash = 0.28;
-        this.labels.push({ x: fruit.x, y: fruit.y, text: this.session.mode === 'arcade' ? '炸弹！−10' : '小心炸弹！', life: 1, color: '#ffb79c' });
+        this.labels.push({ x: fruit.x, y: fruit.y, text: this.session.level ? `触雷 ${this.session.bombHits}/3  −10` : this.session.mode === 'arcade' ? '炸弹！−10' : '小心炸弹！', life: 1, color: '#ffb79c' });
         this.burst(fruit); this.vibrate(80);
         if (this.session.phase === 'over') break;
       } else {
@@ -197,6 +209,7 @@ export class GameEngine {
 
   /** 分波抛出水果，按屏幕高度推导速度，保持横竖屏可玩。 */
   private spawn(): void {
+    if (this.session.level) { this.prepareWave(this.session.level); return; }
     const frenzy = this.session.effects.frenzy > 0;
     const count = Math.min(20 - this.fruits.length, (frenzy ? 5 : 3) + Math.floor(Math.random() * 3));
     const radius = Math.max(26, Math.min(45, this.width * 0.048));
@@ -217,20 +230,59 @@ export class GameEngine {
     this.spawnIn = frenzy ? 0.48 : Math.max(0.85, 1.7 - this.session.elapsed * 0.006) + Math.random() * 0.35;
   }
 
+  /** 抛果前预告阵型与炸弹侧，每四波留出一次明确的收刀间隙。 */
+  private prepareWave(level: Level): void {
+    const index = this.waveIndex++;
+    const wave = levelWave(level, index);
+    this.waveCue = { ...wave, index, delay: 0.5 };
+    this.spawnIn = (this.session.effects.frenzy > 0 ? 1.05 : level.interval) + (index % 4 === 3 ? 0.8 : 0);
+  }
+
+  /** 以固定的空间编排抛出果阵，炸弹单独走外侧通道，避免随机重叠。 */
+  private releaseWave(cue: WaveCue): void {
+    const radius = Math.max(20, Math.min(40, this.width * 0.034));
+    const gravity = this.height * 1.2;
+    const center = this.width * (cue.formation === 'pair' ? (cue.index % 2 ? 0.6 : 0.4) : 0.5);
+    for (let index = 0; index < cue.count && this.fruits.length < 19; index++) {
+      const offset = index - (cue.count - 1) / 2;
+      const x = cue.formation === 'split' ? this.width * [0.28, 0.4, 0.6, 0.72][index] : center + offset * radius * 2.05;
+      this.fruits.push({ id: this.nextId++, kind: FRUITS[(cue.index + index) % FRUITS.length], x, y: this.height + radius * 1.6,
+        vx: cue.formation === 'fan' ? offset * this.width * 0.035 : (this.width / 2 - x) * 0.045,
+        vy: -Math.sqrt(2 * gravity * this.height * (cue.formation === 'fan' ? 0.7 + (2 - Math.abs(offset)) * 0.035 : 0.72)),
+        radius, rotation: offset * 0.18, spin: offset * 0.5, power: index === 0 ? cue.power : undefined });
+    }
+    if (cue.bomb && this.session.effects.frenzy <= 0 && this.fruits.length < 20) {
+      this.fruits.push({ id: this.nextId++, kind: 'bomb', x: this.width * (cue.index % 2 ? 0.88 : 0.12), y: this.height + radius * 1.6,
+        vx: 0, vy: -Math.sqrt(2 * gravity * this.height * 0.63), radius, rotation: 0, spin: 0.6 });
+    }
+  }
+
   /** 推动物理与生命周期，暂停时不消耗时间、不产生漏果。 */
   private update(delta: number): void {
-    this.clock += delta; this.flash = Math.max(0, this.flash - delta);
+    this.clock += delta; this.flash = Math.max(0, this.flash - delta); this.comboPulse = Math.max(0, this.comboPulse - delta);
     this.trails = this.trails.filter((trail: Trail): boolean => (trail.life -= delta) > 0);
     if (this.session.phase !== 'playing') return;
     for (const stroke of this.strokes.values()) if (stroke.count && this.clock - stroke.lastHit > 0.22) this.awardCombo(stroke);
     if (this.session.effects.double > 0 && delta >= this.session.effects.double) {
       for (const stroke of this.strokes.values()) this.awardCombo(stroke);
     }
-    if (MODES[this.session.mode].seconds && delta >= this.session.remaining) this.settleStrokes();
+    if (this.session.duration && delta >= this.session.remaining) this.settleStrokes();
     this.session.tick(delta);
     if (this.session.phase !== 'playing') return;
-    // 真实时间用于倒计时与连斩窗口，物理单步仍限幅以免卡顿后水果瞬移。
-    delta = Math.min(delta, 0.032);
+    // 有界子步保持低帧率下的抛物线与波次节奏，长卡顿最多追赶 120 毫秒。
+    let remaining = Math.min(delta, 0.12);
+    while (remaining > 0 && this.session.phase === 'playing') {
+      const step = Math.min(remaining, 1 / 120);
+      this.updatePhysics(step); remaining -= step;
+    }
+  }
+
+  /** 用固定上限子步推进物理与效果，缓速只作用于场景运动。 */
+  private updatePhysics(delta: number): void {
+    if (this.waveCue) {
+      this.waveCue.delay -= delta;
+      if (this.waveCue.delay <= 0) { this.releaseWave(this.waveCue); this.waveCue = undefined; }
+    }
     this.spawnIn -= delta; if (this.spawnIn <= 0 && this.fruits.length < 20) this.spawn();
     if (this.session.effects.freeze > 0) delta *= 0.55;
     const gravity = this.height * 1.2;
@@ -239,9 +291,9 @@ export class GameEngine {
       if (fruit.y > this.height + fruit.radius * 3 && fruit.vy > 0) {
         fruit.id = -1;
         if (fruit.kind !== 'bomb') {
-          if (this.session.mode === 'classic' && this.session.misses === 2) this.settleStrokes();
+          if (!this.session.level && this.session.mode === 'classic' && this.session.misses === 2) this.settleStrokes();
           this.session.miss();
-          if (this.session.mode === 'classic') this.labels.push({ x: Math.max(50, Math.min(this.width - 50, fruit.x)), y: this.height - 65, text: '漏果', life: 0.8, color: '#ffad98' });
+          if (this.session.mode === 'classic' && !this.session.level) this.labels.push({ x: Math.max(50, Math.min(this.width - 50, fruit.x)), y: this.height - 65, text: '漏果', life: 0.8, color: '#ffad98' });
         }
       }
     }
@@ -262,6 +314,10 @@ export class GameEngine {
   private drawFruit(fruit: Fruit, cut = false, side = 0, opacity = 1): void {
     const ctx = this.ctx; const size = fruit.radius * 2.8;
     ctx.save(); ctx.translate(fruit.x, fruit.y); ctx.rotate(fruit.rotation); ctx.globalAlpha = opacity;
+    if (!cut && !this.reducedMotion) {
+      const stretch = Math.min(0.08, Math.abs(fruit.vy) / Math.max(1, this.height) * 0.05);
+      ctx.scale(1 / (1 + stretch), 1 + stretch);
+    }
     if (side) { ctx.beginPath(); ctx.rect(side < 0 ? -size : 0, -size, size, size * 2); ctx.clip(); }
     ctx.drawImage(fruitSprite(fruit.kind, cut, this.artStyle), -size / 2, -size / 2, size, size); ctx.restore();
     if (fruit.power && !cut) this.drawPower(fruit);
@@ -281,8 +337,8 @@ export class GameEngine {
   private drawMenu(): void {
     const time = this.reducedMotion ? 0 : this.clock;
     const positions: [FruitKind, number, number, number, number, boolean][] = [
-      ['watermelon', 0.01, 0.73, 90, -0.45, true], ['orange', 0.98, 0.3, 62, 0.3, false],
-      ['plum', 0.37, 0.91, 42, -0.6, false], ['apple', 0.39, 0.11, 43, -0.25, false],
+      ['watermelon', 0.01, 0.88, 90, -0.45, true], ['orange', 0.98, 0.3, 62, 0.3, false],
+      ['plum', 0.37, 0.91, 42, -0.6, false], ['apple', 0.26, 0.14, 43, -0.25, false],
     ];
     for (let i = 0; i < positions.length; i++) {
       const [kind, x, y, radius, rotation, cut] = positions[i];
@@ -295,6 +351,7 @@ export class GameEngine {
   private render(): void {
     const ctx = this.ctx; ctx.drawImage(this.backdrop, 0, 0, this.width, this.height);
     if (this.session.phase === 'menu') { this.drawMenu(); return; }
+    if (this.waveCue) this.drawWaveCue(this.waveCue);
     for (const half of this.halves) this.drawFruit(half, true, half.side, Math.min(1, half.life * 2));
     for (const fruit of this.fruits) this.drawFruit(fruit);
     for (const particle of this.particles) {
@@ -302,20 +359,37 @@ export class GameEngine {
       ctx.ellipse(particle.x, particle.y, particle.radius, particle.radius * 0.7, particle.vx * 0.01, 0, Math.PI * 2); ctx.fill();
     }
     ctx.globalAlpha = 1;
+    if (this.comboPulse && !this.reducedMotion) {
+      ctx.strokeStyle = `rgba(214,235,163,${this.comboPulse * 1.3})`; ctx.lineWidth = 3;
+      ctx.strokeRect(2, 2, this.width - 4, this.height - 4);
+    }
     for (const label of this.labels) {
       ctx.globalAlpha = Math.min(1, label.life * 3); ctx.fillStyle = label.color;
       ctx.font = `600 ${label.text.includes('连斩') ? 26 : 20}px "PingFang SC", sans-serif`; ctx.textAlign = 'center'; ctx.fillText(label.text, label.x, Math.max(110, label.y));
     }
     ctx.globalAlpha = 1; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    const blade = BLADES.find((item): boolean => item.id === this.settings.blade) ?? BLADES[0];
     for (let i = 1; i < this.trails.length; i++) {
       const current = this.trails[i]; const previous = this.trails[i - 1];
       if (current.pointer !== previous.pointer || Math.hypot(current.x - previous.x, current.y - previous.y) > this.width * 0.7) continue;
-      ctx.globalAlpha = current.life / 0.16; ctx.strokeStyle = '#b4e9b480'; ctx.lineWidth = 12 * ctx.globalAlpha;
-      ctx.beginPath(); ctx.moveTo(previous.x, previous.y); ctx.lineTo(current.x, current.y); ctx.stroke();
-      ctx.strokeStyle = '#fffdeb'; ctx.lineWidth = 3 * ctx.globalAlpha; ctx.stroke();
+      drawBladeSegment(ctx, previous, current, blade, current.life / 0.16);
     }
     ctx.globalAlpha = 1;
     if (this.flash && !this.reducedMotion) { ctx.fillStyle = `rgba(230,105,69,${this.flash * 0.8})`; ctx.fillRect(0, 0, this.width, this.height); }
+  }
+
+  /** 用底部短线与明确文字预告出场位置，避开中央切割空间。 */
+  private drawWaveCue(cue: WaveCue): void {
+    const ctx = this.ctx;
+    ctx.save(); ctx.textAlign = 'center'; ctx.font = '600 12px sans-serif';
+    ctx.fillStyle = '#cce4ab'; ctx.fillText('鲜果 ↑', this.width * 0.5, this.height - 38);
+    ctx.fillRect(this.width * 0.5 - 24, this.height - 28, 48, 3);
+    if (cue.bomb && this.session.effects.frenzy <= 0) {
+      const x = this.width * (cue.index % 2 ? 0.88 : 0.12);
+      ctx.fillStyle = '#ffa487'; ctx.fillText('炸弹 ↑', x, this.height - 38);
+      ctx.fillRect(x - 24, this.height - 28, 48, 3);
+    }
+    ctx.restore();
   }
 
   /** 保留帧间真实时间用于规则计时，页面不可见时停止重绘。 */

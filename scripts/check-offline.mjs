@@ -9,7 +9,7 @@ for (const [name, launcher, options] of targets) {
   try {
     const context = await browser.newContext(); const page = await context.newPage(); const errors = [];
     page.on('pageerror', error => errors.push(error.message));
-    await page.goto('http://localhost:4173/');
+    await page.goto(process.argv.find(value => /^https?:\/\//.test(value)) ?? 'http://localhost:4173/');
     await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 15000 });
     const manifest = await page.evaluate(async () => (await fetch('./manifest.webmanifest')).json());
     assert.equal(manifest.icons.length, 2);
@@ -25,13 +25,23 @@ for (const [name, launcher, options] of targets) {
     assert(cached.some(url => url.includes('advanced/fruits.webp')), '高级水果图集必须离线缓存');
     await context.setOffline(true); await page.reload();
     await page.getByRole('heading', { name: '果切道场' }).waitFor();
+    await page.getByRole('button', { name: '刀刃收藏', exact: true }).click();
+    await page.getByRole('radio', { name: /霜月/ }).check();
+    assert.equal(await page.locator('#blade-title').textContent(), '霜月');
+    assert(await page.getByRole('button', { name: '完成目标后解锁' }).isDisabled());
+    await page.getByRole('button', { name: '关闭', exact: true }).click();
     await page.getByRole('button', { name: '游戏设置' }).click();
     await page.getByRole('radio', { name: /高级版/ }).check();
     await page.locator('#app[data-art="advanced"][aria-busy="false"]').waitFor();
     await page.reload(); await page.locator('#app[data-art="advanced"]').waitFor();
+    await page.getByRole('button', { name: '开始修行', exact: true }).click();
+    await page.locator('#level-ready').waitFor({ state: 'hidden', timeout: 5000 });
+    await page.getByRole('button', { name: '暂停游戏' }).click();
+    await page.getByRole('button', { name: '返回道场', exact: true }).click();
+    await page.getByRole('button', { name: '自由切果', exact: true }).click();
     await page.getByRole('button', { name: '开始游戏' }).click();
     await page.getByRole('button', { name: '暂停游戏' }).click(); await page.getByRole('button', { name: '继续游戏' }).waitFor();
     assert.deepEqual(errors, []);
-    console.log(`${name}: offline reload, advanced art switch/restore, assets, manifest and play/pause passed; ${cached.length} cached resources`);
+    console.log(`${name}: offline reload, blade collection, advanced art switch/restore, assets, manifest, journey and free play/pause passed; ${cached.length} cached resources`);
   } finally { await browser.close(); }
 }

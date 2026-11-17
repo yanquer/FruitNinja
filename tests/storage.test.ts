@@ -4,6 +4,22 @@ import { defaultSave, readSave, updateSave, writeSave, type SaveData } from '../
 
 afterEach((): void => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
+describe('装备偏好恢复', (): void => {
+  it('保存失败后切换回原刀刃仍覆盖旧标签页偏好，且不丢战绩增量', async (): Promise<void> => {
+    const current = defaultSave(); current.records.zen.rounds = 1;
+    let raw = JSON.stringify(current); let blocked = true;
+    const storage = { getItem: (): string => raw, setItem: (_key: string, value: string): void => {
+      if (blocked) throw new Error('QuotaExceededError'); raw = value;
+    } };
+    vi.spyOn(console, 'warn').mockImplementation((): void => {});
+    expect(await updateSave(current, (latest: SaveData): void => { latest.settings.blade = 'frost'; latest.totalFruit += 3; }, storage)).toBe(false);
+    expect(await updateSave(current, (latest: SaveData): void => { latest.settings.blade = 'bamboo'; }, storage)).toBe(false);
+    const other = readSave(storage); other.settings.blade = 'frost'; raw = JSON.stringify(other); blocked = false;
+    expect(await updateSave(current, (): void => {}, storage)).toBe(true);
+    expect(readSave(storage).settings.blade).toBe('bamboo'); expect(readSave(storage).totalFruit).toBe(3);
+  });
+});
+
 describe('数据库故障收口', (): void => {
   it('事务创建异常返回失败并关闭连接，后续保存仍能恢复', async (): Promise<void> => {
     vi.spyOn(console, 'warn').mockImplementation((): void => {});
@@ -153,5 +169,38 @@ describe('本地存档', (): void => {
       else Reflect.deleteProperty(globalThis, 'localStorage');
       log.mockRestore();
     }
+  });
+});
+
+describe('修行进度存储兼容与恢复', (): void => {
+  it('旧存档可继续使用，损坏的关卡字段按范围校验', (): void => {
+    const legacy = { version: 1, records: { classic: { score: 100, rounds: 1, combo: 3 } }, totalFruit: 10 };
+    expect(readSave({ getItem: (): string => JSON.stringify(legacy) })).toMatchObject({ journey: {}, totalFruit: 10 });
+    const data = readSave({ getItem: (): string => JSON.stringify({ ...legacy, journey: { 'bamboo-1': { stars: 99, score: -20, attempts: 2.7, combo: '5' }, removed: { stars: 3 } } }) });
+    expect(data.journey).toEqual({ 'bamboo-1': { stars: 3, score: 0, combo: 0, attempts: 2 } });
+  });
+  it('并发合并最高星级与得分，次数累加且不污染自由模式纪录', async (): Promise<void> => {
+    let raw: string | null = null;
+    const storage = { getItem: (): string | null => raw, setItem: (_key: string, value: string): void => { raw = value; } };
+    const first = defaultSave(); const stale = defaultSave();
+    await updateSave(first, (save: SaveData): void => { save.journey['bamboo-1'] = { stars: 3, score: 300, combo: 5, attempts: 1 }; }, storage);
+    await updateSave(stale, (save: SaveData): void => {
+      const record = save.journey['bamboo-1']; record.attempts++; record.stars = Math.max(record.stars, 1);
+    }, storage);
+    expect(readSave(storage).journey['bamboo-1']).toEqual({ stars: 3, score: 300, combo: 5, attempts: 2 });
+    expect(readSave(storage).records.arcade.rounds).toBe(0);
+  });
+  it('写入失败保留本局，重试合并另一页面进度且不会重复累计', async (): Promise<void> => {
+    const log = vi.spyOn(console, 'warn').mockImplementation((): void => {});
+    const save = defaultSave(); let raw = JSON.stringify(defaultSave()); let failed = true;
+    const storage = { getItem: (): string => raw, setItem: (_key: string, value: string): void => { if (failed) throw new Error('QuotaExceededError'); raw = value; } };
+    try {
+      expect(await updateSave(save, (latest: SaveData): void => { latest.journey['bamboo-1'] = { stars: 2, score: 240, combo: 4, attempts: 1 }; }, storage)).toBe(false);
+      const other = defaultSave(); other.journey['bamboo-1'] = { stars: 3, score: 320, combo: 5, attempts: 1 }; raw = JSON.stringify(other); failed = false;
+      expect(await updateSave(save, (): void => {}, storage)).toBe(true);
+      expect(readSave(storage).journey['bamboo-1']).toEqual({ stars: 3, score: 320, combo: 5, attempts: 2 });
+      await updateSave(save, (): void => {}, storage); expect(readSave(storage).journey['bamboo-1'].attempts).toBe(2);
+      expect(log).toHaveBeenCalled();
+    } finally { log.mockRestore(); }
   });
 });

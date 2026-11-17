@@ -5,6 +5,7 @@ import { defaultSave } from '../src/storage';
 import type { FruitKind, Point, PowerUp } from '../src/game/rules';
 import { loadAdvancedArt } from '../src/game/advanced-art';
 import { paintLandscape } from '../src/game/art';
+import { LEVELS, type Level } from '../src/game/levels';
 
 vi.mock('../src/game/art', (): object => ({ paintLandscape: vi.fn(), fruitSprite: vi.fn() }));
 vi.mock('../src/game/advanced-art', (): object => ({ loadAdvancedArt: vi.fn() }));
@@ -63,6 +64,24 @@ beforeEach((): void => {
 afterEach((): void => { engine.destroy(); vi.unstubAllGlobals(); });
 
 describe('引擎真实时间', (): void => {
+  it.each(LEVELS)('$id 的正式波次能够通过真实碰撞达成三星', (level: Level): void => {
+    engine.start('arcade', level);
+    for (let frame = 0; frame < level.seconds * 60 + 2 && engine.session.phase === 'playing'; frame++) {
+      probe.update(1 / 60);
+      const ripe = probe.fruits.some((item): boolean => item.kind !== 'bomb' && item.vy > -20 && item.vy < 20);
+      if (!ripe) continue;
+      const targets = probe.fruits.filter((item): boolean => item.kind !== 'bomb' && item.y > 120 && item.y < 540);
+      probe.strokes.set(1, { point: { x: 0, y: 0 }, count: 0, lastHit: probe.clock });
+      for (const target of targets) probe.cut(target, target, 1);
+      probe.endStroke(1);
+    }
+    expect(engine.session.result(), level.id).toMatchObject({ stars: 3, bombHits: 0 });
+  });
+  it.each([20, 30, 60])('%i FPS 下首关波次数与规则计时保持一致', (fps: number): void => {
+    engine.start('arcade', LEVELS[0]);
+    for (let frame = 0; frame < fps * 10; frame++) probe.update(1 / fps);
+    expect(engine.session.elapsed).toBeCloseTo(10); expect(engine.waveStatus).toBe('第 4 波');
+  });
   it('真实切割特殊果触发双倍，特殊果自身计分只发生一次', (): void => {
     engine.start('arcade'); probe.fruits = [{ ...fruit(1, 100), power: 'double' }];
     probe.strokes.set(1, { point: { x: 50, y: 200 }, count: 0, lastHit: 0 });

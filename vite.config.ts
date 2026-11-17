@@ -13,8 +13,8 @@ export default defineConfig({
     includeManifestIcons: false,
     manifest: {
       name: '果切道场 · 单机切水果', short_name: '果切道场', lang: 'zh-CN',
-      description: '横屏挥刀，鲜果四溅。随时开局的原创单机切水果游戏。',
-      theme_color: '#29170f', background_color: '#29170f', display: 'standalone',
+      description: '三章十二关，练习连斩与避弹。横屏开切的原创单机游戏。',
+      theme_color: '#102622', background_color: '#102622', display: 'standalone',
       orientation: 'landscape', start_url: './', scope: './',
       icons: [
         { src: 'assets/icon-192.png', sizes: '192x192', type: 'image/png' },

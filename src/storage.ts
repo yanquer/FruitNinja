@@ -1,15 +1,17 @@
 // 管理经过校验的本地成绩与设置，在隐私模式或存储损坏时安全降级。
 import type { Mode } from './game/rules';
+import { availableBlade, type BladeId } from './game/blades';
+import { LEVELS, type LevelRecord } from './game/levels';
 export type ArtStyle = 'basic' | 'advanced';
-export interface Settings { sound: boolean; particles: boolean; vibration: boolean; art: ArtStyle }
+export interface Settings { sound: boolean; particles: boolean; vibration: boolean; art: ArtStyle; blade: BladeId }
 export interface RecordEntry { score: number; combo: number; rounds: number }
-export interface SaveData { version: 1; settings: Settings; records: Record<Mode, RecordEntry>; totalFruit: number }
+export interface SaveData { version: 1; settings: Settings; records: Record<Mode, RecordEntry>; totalFruit: number; journey: Record<string, LevelRecord> }
 const KEY = 'fruit-dojo-save-v1';
 
 /** 创建独立的默认存档，避免共享可变对象污染下一次读取。 */
 export function defaultSave(): SaveData {
-  return { version: 1, settings: { sound: true, particles: true, vibration: true, art: 'basic' },
-    records: { classic: { score: 0, combo: 0, rounds: 0 }, arcade: { score: 0, combo: 0, rounds: 0 }, zen: { score: 0, combo: 0, rounds: 0 } }, totalFruit: 0 };
+  return { version: 1, settings: { sound: true, particles: true, vibration: true, art: 'basic', blade: 'bamboo' },
+    records: { classic: { score: 0, combo: 0, rounds: 0 }, arcade: { score: 0, combo: 0, rounds: 0 }, zen: { score: 0, combo: 0, rounds: 0 } }, totalFruit: 0, journey: {} };
 }
 
 /** 将外部存档数字限制为合理的非负整数。 */
@@ -33,6 +35,13 @@ export function readSave(storage?: Pick<Storage, 'getItem'>, memory?: SaveData):
       if (record) fallback.records[mode] = { score: safeNumber(record.score), combo: safeNumber(record.combo), rounds: safeNumber(record.rounds) };
     }
     fallback.totalFruit = safeNumber(data.totalFruit);
+    for (const level of LEVELS) {
+      const record = data.journey?.[level.id];
+      if (record && typeof record === 'object') fallback.journey[level.id] = {
+        stars: Math.min(3, safeNumber(record.stars)), score: safeNumber(record.score), combo: safeNumber(record.combo), attempts: safeNumber(record.attempts),
+      };
+    }
+    fallback.settings.blade = availableBlade(data.settings?.blade, fallback);
     return fallback;
   } catch (error) {
     console.warn('[storage] Unable to read local save; using defaults.', error);
@@ -53,6 +62,7 @@ const saveSnapshots = new WeakMap<SaveData, SaveData>();
 /** 将此前未能写入的增量合并到最新存档，避免恢复存储时丢失本会话成绩。 */
 function mergePending(latest: SaveData, base: SaveData, changed: SaveData, settings: ReadonlySet<keyof Settings>): void {
   if (settings.has('art')) latest.settings.art = changed.settings.art;
+  if (settings.has('blade')) latest.settings.blade = changed.settings.blade;
   for (const key of ['sound', 'particles', 'vibration'] as const) {
     if (settings.has(key)) latest.settings[key] = changed.settings[key];
   }
@@ -62,12 +72,17 @@ function mergePending(latest: SaveData, base: SaveData, changed: SaveData, setti
     latest.records[mode].rounds += changed.records[mode].rounds - base.records[mode].rounds;
   }
   latest.totalFruit += changed.totalFruit - base.totalFruit;
+  for (const [id, record] of Object.entries(changed.journey)) {
+    const current = latest.journey[id] ?? { stars: 0, score: 0, combo: 0, attempts: 0 };
+    latest.journey[id] = { stars: Math.max(current.stars, record.stars), score: Math.max(current.score, record.score),
+      combo: Math.max(current.combo, record.combo), attempts: current.attempts + record.attempts - (base.journey[id]?.attempts ?? 0) };
+  }
 }
 
 /** 在浏览器读写事务内读取并更新完整存档，跨标签页由数据库保证原子性。 */
 function transactSave(change: (raw: string | null) => SaveData): Promise<SaveData> {
   return new Promise((resolve, reject): void => {
-    let settled = false; let database: IDBDatabase | undefined; let transaction: IDBTransaction | undefined;
+    let settled = false; let database: IDBDatabase | undefined; let transaction: IDBTransaction | undefined; let failureCause: unknown;
     /** 只在结果确定后释放连接，避免超时后仍提交造成重试重复累计。 */
     const finish = (error?: unknown, latest?: SaveData): void => {
       if (settled) return;
@@ -77,7 +92,7 @@ function transactSave(change: (raw: string | null) => SaveData): Promise<SaveDat
     const timeout = setTimeout((): void => {
       if (!transaction) { finish(new Error('Save database open timed out')); return; }
       // 已创建的事务必须等待取消或提交结果，不能仅让 Promise 超时。
-      try { transaction.abort(); } catch { /* 事务已结束时由完成事件提供最终结果。 */ }
+      try { failureCause = new Error('Save transaction timed out'); transaction.abort(); } catch { /* 事务已结束时由完成事件提供最终结果。 */ }
     }, 5000);
     let request: IDBOpenDBRequest;
     try { request = indexedDB.open('fruit-dojo', 1); }
@@ -96,11 +111,11 @@ function transactSave(change: (raw: string | null) => SaveData): Promise<SaveDat
         const active = database.transaction('saves', 'readwrite'); transaction = active;
         let latest: SaveData;
         active.oncomplete = (): void => finish(undefined, latest);
-        active.onabort = (): void => finish(active.error ?? new Error('Save transaction aborted'));
+        active.onabort = (): void => finish(failureCause ?? active.error ?? new Error('Save transaction aborted'));
         const records = active.objectStore('saves'); const read = records.get(KEY);
         read.onsuccess = (): void => {
           try { latest = change(typeof read.result === 'string' ? read.result : null); records.put(JSON.stringify(latest), KEY); }
-          catch { active.abort(); }
+          catch (error: unknown) { failureCause = error; active.abort(); }
         };
       } catch (error) {
         if (transaction) transaction.abort(); else finish(error);
@@ -124,7 +139,7 @@ export function updateSave(current: SaveData, change: (latest: SaveData) => void
       const before = { ...intended.settings };
       change(intended);
       // 即使连续失败期间改回原值，也保留显式修改过的字段及其最后选择。
-      for (const key of ['art', 'sound', 'particles', 'vibration'] as const) {
+      for (const key of ['art', 'blade', 'sound', 'particles', 'vibration'] as const) {
         if (before[key] !== intended.settings[key]) changedSettings.add(key);
       }
       return intended;
@@ -139,7 +154,7 @@ export function updateSave(current: SaveData, change: (latest: SaveData) => void
       console.warn('[storage] Save transaction failed; retaining the change in memory.', error);
       if (!intended) prepare(base);
     }
-    Object.assign(current.settings, intended!.settings); current.records = intended!.records; current.totalFruit = intended!.totalFruit;
+    Object.assign(current.settings, intended!.settings); current.records = intended!.records; current.totalFruit = intended!.totalFruit; current.journey = intended!.journey;
     saveSnapshots.set(current, structuredClone(current));
     if (saved) pendingSaves.delete(current);
     else pendingSaves.set(current, { base, changed: structuredClone(current), settings: changedSettings });

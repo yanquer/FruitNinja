@@ -4,18 +4,28 @@ import { registerSW } from 'virtual:pwa-register';
 import { GameEngine } from './game/engine';
 import { MODES, POWER_UPS, type Mode, type PowerUp } from './game/rules';
 import { achievements, type Achievement } from './game/achievements';
+import { BLADES, bladeProgress, type BladeId } from './game/blades';
+import { mountArmory, paintBladePreview } from './armory';
 import type { Session, GameResult } from './game/session';
 import { readSave, updateSave, type ArtStyle, type SaveData } from './storage';
 import { icon } from './icons';
 import { fruitSprite } from './game/art';
 import type { FruitKind } from './game/rules';
+import { CHAPTERS, LEVELS, findLevel, levelGoal, levelUnlocked, recommendedLevel, type Level } from './game/levels';
 
 const save = readSave();
 let selectedMode: Mode = 'classic';
+let selectedLevel: Level = LEVELS[0];
+let selectedChapter = 0;
+let activeLevel: Level | undefined;
+let menuView: 'journey' | 'free' = 'journey';
+let readyTimer = 0;
 let lastFocus: HTMLElement | null = null;
 let modalKind = '';
 let viewRevision = 0;
 let roundRevision = 0;
+let roundBest = 0;
+let recordAnnounced = false;
 let toastTimer = 0;
 let resumeTimer = 0;
 let pendingSaves = 0;
@@ -31,6 +41,7 @@ app.innerHTML = `
     <canvas id="game" aria-label="水果切割区域，按住鼠标左键拖动或手指滑动切水果" tabindex="-1"></canvas>
     <header class="topbar">
       <a class="brand" href="#" aria-label="果切道场首页"><span class="brand-mark">${icon('blade')}</span><span>果切道场<small>FRUIT DOJO</small></span></a>
+      <nav class="play-navigation" aria-label="游玩方式"><button id="nav-journey" aria-pressed="true">修行之路</button><button id="nav-free" aria-pressed="false">自由切果</button></nav>
       <div class="top-actions">
         <span class="local-badge"><i></i><span id="offline-status">单机 · 随时开局</span></span>
         <button class="icon-button" id="sound" aria-label="关闭音效" title="音效">${icon('sound')}</button>
@@ -40,10 +51,19 @@ app.innerHTML = `
     </header>
     <section id="menu" class="menu" aria-label="游戏主菜单">
       <div class="title-group">
-        <div class="title-line"><h1 aria-label="果切道场"><span>果切</span><span>道场</span></h1></div>
-        <p class="tagline">一刀，切开好心情。</p>
+        <p class="title-eyebrow">一招一式，皆是修行</p>
+        <div class="title-line"><h1 aria-label="果切道场"><span>果切</span><span>道场<i class="title-seal" aria-hidden="true">修行</i></span></h1></div>
+        <p class="tagline">让每一刀，都有新的风景。</p>
+        <div class="journey-summary"><span>修行进度</span><strong id="journey-progress">0 / 12</strong><span class="summary-stars" id="journey-stars">0 / 36 星</span></div>
+        <button class="equipment-button" id="armory" aria-label="刀刃收藏"><canvas id="equipped-trail" width="160" height="64" aria-hidden="true"></canvas><span><small>当前刀刃</small><strong id="equipped-name">竹影</strong></span>${icon('arrow')}</button>
       </div>
-      <div class="menu-controls">
+      <section id="journey-panel" class="journey-panel" aria-label="修行关卡">
+        <div class="chapter-navigation" aria-label="选择修行章节">${CHAPTERS.map((chapter, index): string => `<button data-chapter="${index}" aria-pressed="${index === 0}"><span>${chapter.short}</span><small>${index === 0 ? '初试刀锋' : index === 1 ? '借势连斩' : '融会贯通'}</small></button>`).join('')}</div>
+        <div class="chapter-heading"><div><p id="chapter-subtitle">${CHAPTERS[0].subtitle}</p><h2 id="chapter-title">${CHAPTERS[0].name}</h2></div><span id="chapter-progress">0 / 4 通关</span></div>
+        <div id="level-map" class="level-map" role="group" aria-label="本章关卡"></div>
+        <div id="level-detail" class="level-detail"></div>
+      </section>
+      <div id="free-panel" class="menu-controls" hidden>
         <div class="mode-picker" role="radiogroup" aria-label="选择游戏模式">
           ${modeOption('classic', 'watermelon', '三次机会 · 挑战极限')}
           ${modeOption('arcade', 'orange', '60 秒 · 连斩冲分')}
@@ -59,7 +79,9 @@ app.innerHTML = `
       </div>
     </section>
     <section id="hud" class="hud" aria-label="游戏状态" hidden>
-      <div class="score-block"><span>本局得分</span><strong id="score">0</strong><small id="high-score">最佳 0</small></div>
+      <div class="score-block"><span id="score-label">本局得分</span><strong id="score">0</strong><small id="high-score">最佳 0</small><div class="record-chase"><span id="record-target"></span><progress id="record-progress" aria-label="追赶历史纪录的进度"></progress></div></div>
+      <div id="level-hud" class="level-hud" hidden><span id="level-hud-name"></span><div id="level-objectives"></div><small id="wave-status"></small></div>
+      <span id="record-announcement" class="visually-hidden" role="status"></span>
       <div class="round-center"><span id="round-mode">经典模式</span><div id="round-limit"></div></div>
       <button id="pause" class="icon-button pause-button" aria-label="暂停游戏">${icon('pause')}</button>
       <div id="game-tip" class="game-tip">划过水果，开始你的刀锋练习</div>
@@ -67,6 +89,7 @@ app.innerHTML = `
       <progress id="time-progress" class="time-progress" aria-label="本局剩余时间" max="60" value="60" hidden></progress>
       <div id="power-status" class="power-status" aria-label="生效中的道具"></div>
     </section>
+    <div id="level-ready" class="level-ready" role="status" hidden><small id="ready-chapter"></small><h2 id="ready-name"></h2><p id="ready-goal"></p><strong id="ready-number">3</strong><span>准备出刀</span></div>
     <div id="resume-countdown" class="resume-countdown" role="status" hidden><span>准备出刀</span><strong id="resume-number">3</strong><small>水果与计时仍然暂停</small></div>
     <dialog id="dialog" aria-labelledby="dialog-title"><div id="dialog-content"></div></dialog>
     <div id="toast" class="toast" role="status" hidden></div>
@@ -83,7 +106,7 @@ const dialog = element<HTMLDialogElement>('#dialog');
 export const game = new GameEngine(canvas, save.settings, { update: updateHud, end: showResult, pause: showPause });
 app.inert = true;
 // 启动时通过事务读取新存档或迁移旧版 localStorage，完成后才开放操作。
-void persist((): void => {}).finally((): void => { bindEvents(); app.inert = false; });
+void persist((): void => {}).finally((): void => { selectedLevel = recommendedLevel(save.journey); selectedChapter = selectedLevel.chapter; renderJourney(); bindEvents(); app.inert = false; });
 
 /** 安全获取本模块已创建的必需元素。 */
 function element<T extends HTMLElement = HTMLElement>(selector: string): T {
@@ -95,17 +118,187 @@ function modeOption(mode: Mode, fruit: FruitKind, detail: string): string {
   return `<label class="mode-option" data-mode="${mode}"><input type="radio" name="mode" value="${mode}" ${mode === 'classic' ? 'checked' : ''}><span class="mode-content"><span class="mode-fruit"><canvas data-fruit="${fruit}" width="256" height="256" aria-hidden="true"></canvas><span class="mode-check" aria-hidden="true">${icon('check')}</span></span><span><strong>${MODES[mode].name}</strong><small>${detail}</small><span class="mode-record" id="record-${mode}">等待你的第一刀</span></span></span></label>`;
 }
 
+/** 在修行与自由模式之间切换，保留双方的关卡及模式选择。 */
+function switchMenu(view: 'journey' | 'free'): void {
+  menuView = view;
+  element('#journey-panel').hidden = view !== 'journey'; element('#free-panel').hidden = view !== 'free';
+  element('#nav-journey').setAttribute('aria-pressed', String(view === 'journey'));
+  element('#nav-free').setAttribute('aria-pressed', String(view === 'free'));
+  game.audio.unlock(); game.audio.tick();
+  if (view === 'journey') renderJourney();
+}
+
+/** 绘制所选章节的四个关卡和真实星级，锁定关卡仍可查看具体目标。 */
+function renderJourney(): void {
+  const chapter = CHAPTERS[selectedChapter];
+  element('#chapter-title').textContent = chapter.name; element('#chapter-subtitle').textContent = chapter.subtitle;
+  const levels = LEVELS.filter((level: Level): boolean => level.chapter === selectedChapter);
+  element('#chapter-progress').textContent = `${levels.filter((level: Level): boolean => (save.journey[level.id]?.stars ?? 0) > 0).length} / 4 通关`;
+  document.querySelectorAll<HTMLButtonElement>('button[data-chapter]').forEach((button: HTMLButtonElement): void => {
+    button.setAttribute('aria-pressed', String(Number(button.dataset.chapter) === selectedChapter));
+  });
+  element('#journey-panel').style.setProperty('--chapter-accent', chapter.color);
+  element('#level-map').innerHTML = levels.map((level: Level, index: number): string => {
+    const unlocked = levelUnlocked(level, save.journey); const stars = save.journey[level.id]?.stars ?? 0;
+    return `
+      <button class="level-node ${unlocked ? 'is-open' : 'is-locked'}" data-level="${level.id}"
+        aria-pressed="${selectedLevel.id === level.id}"
+        aria-label="第 ${selectedChapter * 4 + index + 1} 关 ${level.name}，${unlocked ? `${stars} 星` : '待解锁'}">
+        <span class="node-orbit"><span class="node-number">${unlocked ? String(selectedChapter * 4 + index + 1).padStart(2, '0') : icon('lock')}</span></span>
+        <strong>${level.name}</strong>
+        <span class="node-stars" aria-hidden="true">${[1, 2, 3].map((star: number): string => `<i class="${star <= stars ? 'earned' : ''}">${icon('star')}</i>`).join('')}</span>
+      </button>`;
+  }).join('');
+  document.querySelectorAll<HTMLButtonElement>('[data-level]').forEach((button: HTMLButtonElement): void => {
+    button.addEventListener('click', (): void => {
+      selectedLevel = findLevel(button.dataset.level)!;
+      document.querySelectorAll('[data-level]').forEach((node: Element): void => node.setAttribute('aria-pressed', String((node as HTMLElement).dataset.level === selectedLevel.id)));
+      renderLevelDetail(); game.audio.unlock(); game.audio.tick();
+    });
+  });
+  renderLevelDetail();
+}
+
+/** 在开局前完整展示本关目标、风险、星级和历史最佳。 */
+function renderLevelDetail(): void {
+  const level = selectedLevel; const unlocked = levelUnlocked(level, save.journey); const record = save.journey[level.id];
+  const previous = LEVELS[LEVELS.indexOf(level) - 1];
+  element('#level-detail').innerHTML = `
+    <div class="level-brief">
+      <div class="level-kicker">
+        <span>第 ${String(LEVELS.indexOf(level) + 1).padStart(2, '0')} 关</span>
+        <span>${icon('clock')}${level.seconds} 秒${level.bombs ? ' · 触雷 3 次结束' : ' · 无炸弹'}</span>
+      </div>
+      <h3>${level.name}<small>${level.lesson}</small></h3>
+      <p class="level-goal">${levelGoal(level)}</p>
+      <p class="level-hint">${unlocked ? level.hint : `通过「${previous.name}」后开放。本关目标和规则可提前查看。`}</p>
+      <div class="star-requirements">
+        <span>一星 · 完成目标</span><span>二星 · ${level.stars[0]} 分</span><span>三星 · ${level.stars[1]} 分且无触雷</span>
+      </div>
+    </div>
+    <div class="level-launch">
+      <span>${record?.attempts ? `本关最佳 ${record.score} 分 · ${record.stars} 星` : '从这一刀，开始新的修行'}</span>
+      <button id="start-level" class="start-button" ${unlocked ? '' : 'disabled'}>
+        ${icon(unlocked ? 'blade' : 'lock')}<span>${unlocked ? record?.stars ? '再战此关' : '开始修行' : '待解锁'}</span>${icon('arrow')}
+      </button>
+      <button id="level-info" class="level-info icon-button" aria-label="关卡详情">${icon('help')}</button>
+    </div>`;
+  element('#level-info').addEventListener('click', (): void => {
+    openDialog('level-info', `
+      ${dialogHeader(level.name)}
+      <p class="dialog-description">${level.seconds} 秒 · ${level.bombs ? '触雷 3 次结束' : '无炸弹'} · 漏果不结束${unlocked ? '' : ` · 需先通过「${previous.name}」`}</p>
+      <p class="level-goal">${levelGoal(level)}</p><p class="dialog-description">${level.hint}</p>
+      <div class="star-requirements">
+        <span>一星 · 完成目标</span><span>二星 · ${level.stars[0]} 分</span><span>三星 · ${level.stars[1]} 分且无触雷</span>
+      </div>`);
+  });
+  element('#start-level').addEventListener('click', (): void => {
+    if (!levelUnlocked(selectedLevel, save.journey)) return;
+    activeLevel = selectedLevel; startGame();
+  });
+}
+
+/** 显示关卡目标的即时进度和触雷次数，完成后仍保留可读的目标。 */
+function updateLevelHud(session: Session): void {
+  const level = session.level;
+  element('#level-hud').hidden = !level;
+  app.classList.toggle('is-journey', Boolean(level));
+  if (!level) return;
+  element('#level-hud-name').textContent = `${CHAPTERS[level.chapter].short} · ${level.name}`;
+  const objectives = `<span class="${session.sliced >= level.fruit ? 'goal-met' : ''}">水果 <b>${Math.min(session.sliced, level.fruit)} / ${level.fruit}</b>${session.sliced >= level.fruit ? icon('check') : ''}</span>${level.combo ? `<span class="${session.bestCombo >= level.combo ? 'goal-met' : ''}">连斩 <b>${Math.min(session.bestCombo, level.combo)} / ${level.combo}</b>${session.bestCombo >= level.combo ? icon('check') : ''}</span>` : ''}<span class="bomb-counter">触雷 <b>${session.bombHits} / 3</b></span>`;
+  if (element('#level-objectives').innerHTML !== objectives) element('#level-objectives').innerHTML = objectives;
+  element('#wave-status').textContent = game.waveStatus;
+}
+
+/** 清理开局准备，所有导航和中断路径均可安全调用。 */
+function cancelLevelReady(): void {
+  window.clearTimeout(readyTimer); readyTimer = 0; element('#level-ready').hidden = true;
+}
+
+/** 关卡开场先展示目标并冻结计时，三秒后才接受切割输入。 */
+function beginLevelReady(level: Level): void {
+  game.pause();
+  element('#ready-chapter').textContent = CHAPTERS[level.chapter].name;
+  element('#ready-name').textContent = level.name; element('#ready-goal').textContent = levelGoal(level);
+  element('#ready-number').textContent = '3'; element('#level-ready').hidden = false;
+  const deadline = performance.now() + 3000;
+  /** 使用真实时钟倒数，应用失焦时由中断处理返回暂停界面。 */
+  const step = (): void => {
+    const remaining = Math.ceil((deadline - performance.now()) / 1000);
+    if (remaining <= 0) { cancelLevelReady(); game.resume(); game.audio.tick(); return; }
+    element('#ready-number').textContent = String(remaining); readyTimer = window.setTimeout(step, 100);
+  };
+  readyTimer = window.setTimeout(step, 100);
+}
+
+/** 以实际未达目标解释结果，并给出可执行的下一刀建议。 */
+function levelFeedback(level: Level, result: GameResult): string {
+  if ((result.bombHits ?? 0) >= 3) return '先看底部炸弹预警，用短刀处理附近水果，留出收刀空间。';
+  if (result.sliced < level.fruit) return `还差 ${level.fruit - result.sliced} 枚水果。试着在果阵最高处横向划过。`;
+  if (result.combo < level.combo) return `最高 ${result.combo} 连斩，目标 ${level.combo} 连斩。等水果聚拢后，一刀连过整排。`;
+  if (result.stars === 3) return '目标、分数与避弹都已达成。这一刀，干净漂亮。';
+  return `本关已通过。${result.score < level.stars[0] ? `达到 ${level.stars[0]} 分可得二星。` : `达到 ${level.stars[1]} 分且全程避弹可得三星。`}`;
+}
+
+/** 结算展示本局星级与保存状态，通关后可直接进入下一关。 */
+function showLevelResult(result: GameResult, unlocked: Achievement[], newBlades: string[], saved: boolean): void {
+  const level = findLevel(result.levelId)!; const stars = result.stars ?? 0;
+  const next = LEVELS[LEVELS.indexOf(level) + 1];
+  const nextAvailable = stars > 0 && next && levelUnlocked(next, save.journey);
+  const title = stars ? next ? '这一程，过关。' : '十二关，出师。' : '再试一次，找准节奏。';
+  const reward = newBlades.length ? `新刀刃解锁 · ${newBlades.join('、')}`
+    : unlocked.length ? `成就达成 · ${unlocked.map((item: Achievement): string => item.name).join('、')}`
+      : stars && !next ? '全部关卡已通过，可以重玩收集更多星星。' : '每一次出刀，都算练习。';
+  openDialog('level-result', `
+    ${dialogHeader(title)}
+    <p class="dialog-description">${level.name} · ${result.reason}${saved ? '' : ' · 保存失败，进度暂存于当前会话'}</p>
+    <div class="level-result-body">
+      <div class="level-result-score">
+        <div class="result-stars" aria-label="本局 ${stars} 星">
+          ${[1, 2, 3].map((star: number): string => `<span class="${star <= stars ? 'earned' : ''}">${icon('star')}</span>`).join('')}
+        </div>
+        <strong>${result.score}<small>分</small></strong>
+        <span>本关最佳 ${save.journey[level.id].score} 分 · ${save.journey[level.id].stars} 星</span>
+      </div>
+      <div class="level-result-review">
+        <p>${levelFeedback(level, result)}</p>
+        <div class="objective-result">
+          <span>切开水果</span><strong>${result.sliced} / ${level.fruit}</strong>
+          <span>最高连斩</span><strong>${result.combo}${level.combo ? ` / ${level.combo}` : ''}</strong>
+          <span>触雷次数</span><strong>${result.bombHits} / 3</strong>
+        </div>
+      </div>
+    </div>
+    <p class="result-unlocks">${reward}</p>
+    <div class="level-result-actions">
+      <button class="secondary-action" id="return">${icon('route')}修行路线</button>
+      <button class="primary-action" id="level-next">${icon(nextAvailable ? 'arrow' : 'retry')}${nextAvailable ? '下一关' : '再试此关'}</button>
+    </div>`);
+  element('#return').addEventListener('click', (): void => {
+    selectedLevel = nextAvailable ? next : level; selectedChapter = selectedLevel.chapter; switchMenu('journey'); backToMenu();
+  });
+  element('#level-next').addEventListener('click', (): void => {
+    selectedLevel = nextAvailable ? next : level; selectedChapter = selectedLevel.chapter; activeLevel = selectedLevel; startGame();
+  });
+}
+
 /** 绑定应用级事件，游戏输入由引擎单独处理。 */
 function bindEvents(): void {
   paintModeFruit(); syncOrientation();
   portrait.addEventListener('change', syncOrientation);
   element('#orientation-gate').addEventListener('cancel', (event: Event): void => event.preventDefault());
   element('#rotate-fullscreen').addEventListener('click', (): void => { void toggleFullscreen(); });
-  element('#start').addEventListener('click', startGame);
+  element('#start').addEventListener('click', (): void => { activeLevel = undefined; startGame(); });
+  element('#nav-journey').addEventListener('click', (): void => switchMenu('journey'));
+  element('#nav-free').addEventListener('click', (): void => switchMenu('free'));
+  document.querySelectorAll<HTMLButtonElement>('button[data-chapter]').forEach((button: HTMLButtonElement): void => {
+    button.addEventListener('click', (): void => { selectedChapter = Number(button.dataset.chapter); selectedLevel = LEVELS.find((level: Level): boolean => level.chapter === selectedChapter && levelUnlocked(level, save.journey) && !save.journey[level.id]?.stars) ?? LEVELS[selectedChapter * 4]; renderJourney(); });
+  });
   element('#pause').addEventListener('click', (): void => { game.pause(); showPause(); });
   element('#settings').addEventListener('click', showSettings);
   element('#records').addEventListener('click', showRecords);
   element('#achievements').addEventListener('click', (): void => { void showAchievements(); });
+  element('#armory').addEventListener('click', (): void => { void showArmory(); });
   element('#help').addEventListener('click', showHelp);
   element('#install').addEventListener('click', (): void => { void installGame(); });
   element('#sound').addEventListener('click', (): void => {
@@ -123,7 +316,7 @@ function bindEvents(): void {
   });
   dialog.addEventListener('cancel', (event: Event): void => { event.preventDefault(); closeDialog(); });
   dialog.addEventListener('click', (event: MouseEvent): void => {
-    if (event.target === dialog && modalKind !== 'result' && modalKind !== 'pause') closeDialog();
+    if (event.target === dialog && modalKind !== 'result' && modalKind !== 'level-result' && modalKind !== 'pause') closeDialog();
   });
   document.addEventListener('keydown', (event: KeyboardEvent): void => {
     if (event.repeat || (event.code !== 'Space' && event.code !== 'Escape')) return;
@@ -140,47 +333,62 @@ function bindEvents(): void {
 /** 切换主菜单为游戏画布，并将焦点交给游戏区域。 */
 function startGame(): void {
   if (portrait.matches) { syncOrientation(); return; }
-  cancelResume();
+  cancelResume(); cancelLevelReady();
   viewRevision++; roundRevision++;
   if (dialog.open) dialog.close(); modalKind = '';
   element('#menu').hidden = true; element('#hud').hidden = false; app.classList.add('is-playing');
-  game.start(selectedMode); canvas.focus({ preventScroll: true });
+  roundBest = save.records[selectedMode].score; recordAnnounced = false; element('#record-announcement').textContent = '';
+  game.start(activeLevel ? 'arcade' : selectedMode, activeLevel); canvas.focus({ preventScroll: true });
+  if (activeLevel) beginLevelReady(activeLevel);
 }
 
 /** 回到菜单并恢复主要操作按钮焦点。 */
 function backToMenu(): void {
-  cancelResume();
+  cancelResume(); cancelLevelReady();
   viewRevision++; roundRevision++;
   dialog.close(); modalKind = ''; game.menu(); element('#menu').hidden = false; element('#hud').hidden = true;
-  app.classList.remove('is-playing'); updateBest(); element('#start').focus();
+  app.classList.remove('is-playing'); updateBest(); renderJourney();
+  element(menuView === 'journey' ? '#start-level' : '#start').focus();
 }
 
 /** 仅更新必要的 HUD 文本，避免每帧重建 DOM。 */
 function updateHud(session: Session): void {
   element('#score').textContent = String(session.score);
-  element('#high-score').textContent = `最佳 ${Math.max(save.records[session.mode].score, session.score)}`;
-  element('#round-mode').textContent = MODES[session.mode].name;
+  element('#high-score').textContent = `历史最佳 ${roundBest}`;
+  element('#high-score').hidden = Boolean(session.level);
+  element('.record-chase').hidden = Boolean(session.level);
+  updateLevelHud(session);
+  const beaten = session.score > roundBest;
+  element('#record-target').textContent = beaten ? '新纪录，继续出刀！' : roundBest ? `再得 ${roundBest - session.score + 1} 分，突破纪录` : '写下你的第一份纪录';
+  element('.record-chase').classList.toggle('is-record', beaten);
+  const recordProgress = element<HTMLProgressElement>('#record-progress');
+  recordProgress.max = roundBest + 1; recordProgress.value = Math.min(session.score, roundBest + 1);
+  recordProgress.hidden = !roundBest;
+  if (beaten && !session.level && !recordAnnounced) { element('#record-announcement').textContent = '已突破历史纪录！'; recordAnnounced = true; }
+  element('#round-mode').textContent = session.level ? '修行之路' : MODES[session.mode].name;
   const limit = element('#round-limit');
-  if (session.mode === 'classic') {
+  if (!session.level && session.mode === 'classic') {
     limit.classList.remove('time-warning');
-    limit.innerHTML = [0, 1, 2].map((index: number): string => `<span class="life ${index < session.misses ? 'lost' : ''}" aria-hidden="true"></span>`).join('');
+    const lives = [0, 1, 2].map((index: number): string => `<span class="life ${index < session.misses ? 'lost' : ''}" aria-hidden="true"></span>`).join('');
+    if (limit.innerHTML !== lives) limit.innerHTML = lives;
     limit.setAttribute('aria-label', `剩余 ${3 - session.misses} 次漏果机会`);
   } else {
     limit.textContent = `${Math.ceil(session.remaining)} 秒`; limit.classList.toggle('time-warning', session.remaining <= 10);
     limit.setAttribute('aria-label', `剩余 ${Math.ceil(session.remaining)} 秒`);
   }
-  element('#game-tip').hidden = session.elapsed > 3;
+  element('#game-tip').hidden = Boolean(session.level) || session.elapsed > 3;
   element('#game-tip').textContent = session.mode === 'arcade' ? '切开彩环特殊果，触发缓速、双倍或狂热' : '划过水果，开始你的刀锋练习';
   const progress = element<HTMLProgressElement>('#time-progress');
-  progress.hidden = session.mode === 'classic'; progress.max = MODES[session.mode].seconds || 1; progress.value = session.remaining;
+  progress.hidden = !session.duration; progress.max = session.duration || 1; progress.value = session.remaining;
   progress.classList.toggle('time-warning', session.remaining <= 10);
   const effects = (Object.keys(POWER_UPS) as PowerUp[]).filter((power): boolean => session.effects[power] > 0);
-  element('#power-status').innerHTML = effects.map((power): string => `<div class="power-chip power-${power}"><b>${POWER_UPS[power].mark}</b><span>${POWER_UPS[power].name}</span><strong>${Math.ceil(session.effects[power])}s</strong></div>`).join('');
+  const powerMarkup = effects.map((power): string => `<div class="power-chip power-${power}"><b>${POWER_UPS[power].mark}</b><span>${POWER_UPS[power].name}</span><strong>${Math.ceil(session.effects[power])}s</strong></div>`).join('');
+  if (element('#power-status').innerHTML !== powerMarkup) element('#power-status').innerHTML = powerMarkup;
 }
 
 /** 使用原生模态对话框提供焦点约束并保留返回焦点。 */
 function openDialog(kind: string, content: string): void {
-  cancelResume();
+  cancelResume(); cancelLevelReady();
   viewRevision++;
   if (!dialog.open) lastFocus = document.activeElement as HTMLElement | null;
   modalKind = kind; dialog.dataset.kind = kind; element('#dialog-content').innerHTML = content;
@@ -194,7 +402,7 @@ function openDialog(kind: string, content: string): void {
 /** 关闭浮层时恢复暂停游戏或原控制项焦点。 */
 function closeDialog(): void {
   viewRevision++;
-  if (modalKind === 'result') { backToMenu(); return; }
+  if (modalKind === 'result' || modalKind === 'level-result') { backToMenu(); return; }
   dialog.close(); modalKind = '';
   if (game.session.phase === 'paused') beginResume();
   else lastFocus?.focus();
@@ -224,7 +432,7 @@ function beginResume(): void {
 }
 
 /** 准备阶段失焦也返回暂停面板，防止用户切换应用后后台自行恢复。 */
-function interruptResume(): void { if (resumeTimer) { cancelResume(); showPause(); } }
+function interruptResume(): void { if (resumeTimer || readyTimer) { cancelResume(); cancelLevelReady(); showPause(); } }
 
 /** 统一浮层标题与关闭按钮。 */
 function dialogHeader(title: string): string {
@@ -233,8 +441,8 @@ function dialogHeader(title: string): string {
 
 /** 显示暂停界面，继续、重来与返回均有明确行为。 */
 function showPause(): void {
-  cancelResume();
-  openDialog('pause', `${dialogHeader('歇一歇，刀还在。')}<p class="dialog-description">水果和时间都会等你。</p><div class="pause-score"><strong>${game.session.score}</strong><span>当前得分</span></div><button class="primary-action" id="resume">${icon('play')}继续游戏</button><div class="action-row"><button class="secondary-action" id="restart">${icon('retry')}重新开始</button><button class="secondary-action" id="return">${icon('home')}返回道场</button></div>`);
+  cancelResume(); cancelLevelReady();
+  openDialog('pause', `${dialogHeader('歇一歇，刀还在。')}<p class="dialog-description">${game.session.level ? `${game.session.level.name} · ${levelGoal(game.session.level)}` : '水果和时间都会等你。'}</p><div class="pause-score"><strong>${game.session.score}</strong><span>当前得分</span></div><button class="primary-action" id="resume">${icon('play')}继续游戏</button><div class="action-row"><button class="secondary-action" id="restart">${icon('retry')}重新开始</button><button class="secondary-action" id="return">${icon('home')}返回道场</button></div>`);
   element('#resume').addEventListener('click', closeDialog); element('#restart').addEventListener('click', startGame);
   element('#return').addEventListener('click', backToMenu);
 }
@@ -243,21 +451,54 @@ function showPause(): void {
 async function showResult(result: GameResult): Promise<void> {
   const completedRound = roundRevision;
   let isBest = false;
+  let previousBest = 0;
+  let newBlades: string[] = [];
   let unlocked: Achievement[] = [];
-  await persist((latest: SaveData): void => {
+  const saved = await persist((latest: SaveData): void => {
     const before = new Set(achievements(latest).filter((item): boolean => item.value >= item.target).map((item): string => item.id));
-    const record = latest.records[result.mode]; isBest = result.score > record.score;
-    record.score = Math.max(record.score, result.score); record.combo = Math.max(record.combo, result.combo); record.rounds++;
+    const owned = BLADES.filter((blade): boolean => bladeProgress(blade, latest).unlocked).map((blade): string => blade.id);
+    if (result.levelId) {
+      const record = latest.journey[result.levelId] ?? { stars: 0, score: 0, combo: 0, attempts: 0 };
+      previousBest = record.score; isBest = result.score > record.score;
+      latest.journey[result.levelId] = { stars: Math.max(record.stars, result.stars ?? 0), score: Math.max(record.score, result.score), combo: Math.max(record.combo, result.combo), attempts: record.attempts + 1 };
+    } else {
+      const record = latest.records[result.mode]; previousBest = record.score; isBest = result.score > record.score;
+      record.score = Math.max(record.score, result.score); record.combo = Math.max(record.combo, result.combo); record.rounds++;
+    }
     latest.totalFruit += result.sliced;
     unlocked = achievements(latest).filter((item): boolean => item.value >= item.target && !before.has(item.id));
+    newBlades = BLADES.filter((blade): boolean => !owned.includes(blade.id) && bladeProgress(blade, latest).unlocked).map((blade): string => blade.name);
   });
   if (completedRound !== roundRevision) return;
+  if (result.levelId) { showLevelResult(result, unlocked, newBlades, saved); return; }
   const record = save.records[result.mode];
   openDialog('result', `${dialogHeader(isBest ? '新纪录，漂亮！' : '今日这一刀。')}<p class="dialog-description">${result.reason}</p><div class="result-score"><strong>${result.score}</strong><span>${MODES[result.mode].name} · 本局得分</span></div><div class="result-stats"><div><strong>${result.sliced}</strong><span>切开水果</span></div><div><strong>${result.combo}</strong><span>最高连斩</span></div><div><strong>${record.score}</strong><span>历史最佳</span></div></div><button class="primary-action" id="again">${icon('retry')}再来一局</button><button class="plain-action" id="return">返回道场</button>`);
   element('#again').addEventListener('click', startGame); element('#return').addEventListener('click', backToMenu);
   const note = document.createElement('p'); note.className = 'result-unlocks';
   note.textContent = unlocked.length ? `成就达成 · ${unlocked.map((item): string => item.name).join(' · ')}` : `本局用时 ${Math.floor(result.elapsed)} 秒 · 每一刀都在进步`;
   element('.result-stats').before(note);
+  const comparison = document.createElement('p'); comparison.className = 'result-comparison';
+  comparison.textContent = isBest ? previousBest ? `比原纪录提高 ${result.score - previousBest} 分` : '你的第一份得分纪录' : previousBest ? result.score === previousBest ? '追平历史最佳，再向前一步' : `距离历史最佳还差 ${previousBest - result.score} 分` : '下一局，试着切中第一枚水果';
+  element('.result-score').append(comparison);
+  if (newBlades.length) {
+    const reward = document.createElement('button'); reward.className = 'blade-reward';
+    reward.innerHTML = `${icon('blade')}<span>新刀刃解锁 · ${newBlades.join('、')}<small>前往收藏，试试新刀光</small></span>${icon('arrow')}`;
+    reward.addEventListener('click', (): void => { backToMenu(); void showArmory(); });
+    element('#again').before(reward);
+  }
+}
+
+/** 打开刀刃收藏并复用原子存档，旧标签页也能读取最新成就解锁。 */
+async function showArmory(): Promise<void> {
+  const request = ++viewRevision; await persist((): void => {});
+  if (request !== viewRevision) return;
+  openDialog('armory', `${dialogHeader('选一把，趁手的刀')}<p class="dialog-description">让每一次修行，留下一道自己的光。</p><div id="armory-content"></div>`);
+  // Safari 触屏点击按钮不会自动聚焦，明确保存收藏入口作为返回位置。
+  lastFocus = element('#armory');
+  mountArmory(element('#armory-content'), save, async (blade: BladeId): Promise<boolean> => persist((latest: SaveData): void => {
+    const choice = BLADES.find((item): boolean => item.id === blade)!;
+    if (bladeProgress(choice, latest).unlocked) latest.settings.blade = blade;
+  }));
 }
 
 /** 展示可持久化的美术版本、音效、粒子与振动设置。 */
@@ -324,8 +565,22 @@ async function showRecords(): Promise<void> {
   const request = ++viewRevision;
   await persist((): void => {});
   if (request !== viewRevision) return;
-  const played = Object.values(save.records).some((record): boolean => record.rounds > 0);
-  openDialog('records', `${dialogHeader('每一刀，都算数')}<p class="dialog-description">${played ? `你已切开 ${save.totalFruit} 枚水果。继续创造自己的纪录。` : '还没有战绩。第一份纪录，等你出鞘。'}</p><table class="record-table"><thead><tr><th>模式</th><th>最高分</th><th>最高连斩</th><th>局数</th></tr></thead><tbody>${(Object.keys(MODES) as Mode[]).map((mode: Mode): string => `<tr><th>${MODES[mode].name}</th><td>${save.records[mode].score}</td><td>${save.records[mode].combo}</td><td>${save.records[mode].rounds}</td></tr>`).join('')}</tbody></table><p class="storage-note">战绩仅保存在这台设备的当前浏览器中。</p>`);
+  const journey = LEVELS.filter((level: Level): boolean => (save.journey[level.id]?.attempts ?? 0) > 0);
+  const played = journey.length > 0 || Object.values(save.records).some((record): boolean => record.rounds > 0);
+  const journeyRows = journey.map((level: Level): string => {
+    const record = save.journey[level.id];
+    return `<tr><th>${level.name}<small>${CHAPTERS[level.chapter].name}</small></th><td>${record.stars} 星</td><td>${record.score}</td><td>${record.attempts}</td></tr>`;
+  }).join('');
+  openDialog('records', `
+    ${dialogHeader('每一刀，都算数')}
+    <p class="dialog-description">${played ? `你已切开 ${save.totalFruit} 枚水果。继续创造自己的纪录。` : '还没有战绩。第一份纪录，等你出鞘。'}</p>
+    <table class="record-table">
+      <caption>自由切果</caption>
+      <thead><tr><th>模式</th><th>最高分</th><th>最高连斩</th><th>局数</th></tr></thead>
+      <tbody>${(Object.keys(MODES) as Mode[]).map((mode: Mode): string => `<tr><th>${MODES[mode].name}</th><td>${save.records[mode].score}</td><td>${save.records[mode].combo}</td><td>${save.records[mode].rounds}</td></tr>`).join('')}</tbody>
+    </table>
+    ${journey.length ? `<table class="record-table journey-record-table"><caption>修行关卡</caption><thead><tr><th>关卡</th><th>最高星级</th><th>最高分</th><th>完成次数</th></tr></thead><tbody>${journeyRows}</tbody></table>` : ''}
+    <p class="storage-note">战绩仅保存在这台设备的当前浏览器中。</p>`);
 }
 
 /** 读取最新战绩并展示成就进度，异步结果不得覆盖用户后来打开的界面。 */
@@ -346,6 +601,9 @@ function achievementRow(item: Achievement): string {
 /** 说明真实计分与各模式的结束条件。 */
 function showHelp(): void {
   openDialog('help', `${dialogHeader('出鞘前，记住三件事')}<div class="help-list"><div>${icon('blade')}<p><strong>划过鲜果，十分到手</strong><span>电脑按住鼠标左键划动；手机和平板直接滑动，也支持多指操作。</span></p></div><div>${icon('trophy')}<p><strong>一刀三果，连斩加分</strong><span>短时间内连续切中至少 3 枚，每枚额外加 5 分。水果切开后不能重复得分。</span></p></div><div>${icon('leaf')}<p><strong>选择你的节奏</strong><span>经典：漏果三次或碰炸弹结束。街机：60 秒，炸弹扣 10 分。禅意：90 秒，无炸弹，不罚漏果。</span></p></div></div><p class="storage-note">游戏中可按 Esc 或空格暂停。切换应用时自动暂停。</p>`);
+  const journeyHelp = document.createElement('p'); journeyHelp.className = 'storage-note';
+  journeyHelp.textContent = '修行之路共三章十二关。完成水果与连斩目标并坚持到计时结束，即可获得一星、开放下一关。二星需要达到分数线，三星还需全程避弹。漏果不结束修行，触雷三次结束。';
+  element('.help-list').after(journeyHelp);
   const powers = document.createElement('div'); powers.className = 'power-guide';
   powers.innerHTML = `<h3>街机特殊果 · 切开即生效</h3>${(Object.keys(POWER_UPS) as PowerUp[]).map((power): string => `<p class="power-${power}"><b>${POWER_UPS[power].name}</b><span>${POWER_UPS[power].description}</span></p>`).join('')}<small>道具可同时生效，同类再次命中刷新时长。缓速不延长本局计时；狂热不会移除已经飞出的炸弹。</small>`;
   element('.help-list').after(powers);
@@ -405,6 +663,11 @@ function updateBest(): void {
   }
   const completed = achievements(save).filter((item): boolean => item.value >= item.target).length;
   element('#achievement-count').textContent = `${completed} / 6`;
+  element('#journey-progress').textContent = `${Object.values(save.journey).filter((record): boolean => record.stars > 0).length} / 12`;
+  element('#journey-stars').textContent = `${Object.values(save.journey).reduce((sum, record): number => sum + record.stars, 0)} / 36 星`;
+  const blade = BLADES.find((item): boolean => item.id === save.settings.blade) ?? BLADES[0];
+  element('#equipped-name').textContent = blade.name;
+  paintBladePreview(element<HTMLCanvasElement>('#equipped-trail'), blade, save.settings.art);
   element('#mode-features').innerHTML = selectedMode === 'arcade'
     ? (Object.keys(POWER_UPS) as PowerUp[]).map((power): string => `<span class="power-${power}"><b>${POWER_UPS[power].mark}</b>${POWER_UPS[power].name}特殊果</span>`).join('')
     : selectedMode === 'classic' ? '<span>3 次漏果机会</span><span>避开炸弹</span><span>挑战最高分</span>'
@@ -412,11 +675,15 @@ function updateBest(): void {
 }
 
 /** 存储失败时提示当前会话仍可继续游玩。 */
-async function persist(change: (latest: SaveData) => void): Promise<void> {
+async function persist(change: (latest: SaveData) => void): Promise<boolean> {
   pendingSaves++; app.setAttribute('aria-busy', 'true');
   try {
-    if (!await updateSave(save, change)) toast('当前浏览器无法保存记录，本次仍可正常游玩。');
-    updateSound(); updateBest(); void syncArt();
+    const saved = await updateSave(save, change);
+    if (!saved) toast('当前浏览器无法保存记录，本次仍可正常游玩。');
+    updateSound(); updateBest();
+    if (!element('#menu').hidden) renderJourney();
+    void syncArt();
+    return saved;
   } finally { pendingSaves--; app.setAttribute('aria-busy', String(pendingSaves > 0)); }
 }
 
@@ -432,4 +699,4 @@ registerSW({
   onOfflineReady(): void { element('#offline-status').textContent = '离线就绪 · 放心畅玩'; },
   onRegisterError(error: unknown): void { console.warn('[offline] Offline registration failed.', error); },
 });
-if (import.meta.hot) import.meta.hot.dispose((): void => { cancelResume(); game.destroy(); portrait.removeEventListener('change', syncOrientation); window.removeEventListener('blur', interruptResume); });
+if (import.meta.hot) import.meta.hot.dispose((): void => { cancelResume(); cancelLevelReady(); game.destroy(); portrait.removeEventListener('change', syncOrientation); window.removeEventListener('blur', interruptResume); });
