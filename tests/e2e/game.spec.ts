@@ -225,12 +225,19 @@ test('真实高级素材切换、刷新恢复和基础画面回切', async ({ pa
 test('高级美术加载失败后回退，并能重新选择重试', async ({ page }): Promise<void> => {
   await page.route('**/assets/advanced/fruits.webp', (route: Route): Promise<void> => route.fulfill({ status: 503, body: 'Unavailable' }), { times: 1 });
   await openGame(page); await page.getByRole('button', { name: '游戏设置' }).click();
-  await page.getByRole('radio', { name: /高级版/ }).check();
+  // 503 可能在点击返回前触发回退，按真实响应和最终选项验证本次操作。
+  const [failure] = await Promise.all([
+    page.waitForResponse('**/assets/advanced/fruits.webp'),
+    page.getByRole('radio', { name: /高级版/ }).click(),
+  ]);
+  expect(failure.status()).toBe(503);
   await expect(page.locator('#art-status')).toContainText('高级美术加载失败');
   await expect(page.getByRole('radio', { name: /基础版/ })).toBeChecked();
+  await expect(page.locator('#app')).toHaveAttribute('data-art', 'basic');
   await expect(page.locator('#app')).toHaveAttribute('aria-busy', 'false');
   await page.getByRole('radio', { name: /高级版/ }).check();
   await expect(page.locator('#art-status')).toHaveText('已使用高级版美术。');
+  await expect(page.locator('#app')).toHaveAttribute('data-art', 'advanced');
 });
 
 test('模式切换、设置持久化与无溢出', async ({ page }): Promise<void> => {
