@@ -44,9 +44,11 @@ function pendingCombo(pointer = 1): void {
 }
 
 beforeEach((): void => {
+  /** 画布夹具仅接收绘制指令，逐帧测试无需为每次方法读取分配调用记录。 */
+  const draw = (): void => {};
   const canvas = Object.assign(new EventTarget(), {
     setPointerCapture: vi.fn(),
-    getContext: (): object => new Proxy({}, { get: (): (() => void) => vi.fn() }),
+    getContext: (): object => new Proxy({}, { get: (): (() => void) => draw }),
     getBoundingClientRect: (): object => ({ width: 800, height: 600, left: 0, top: 0 }),
   });
   vi.stubGlobal('document', Object.assign(new EventTarget(), { hidden: false, createElement: (): object => canvas }));
