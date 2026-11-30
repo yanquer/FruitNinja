@@ -369,9 +369,11 @@ export class GameEngine {
     }
     ctx.globalAlpha = 1; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     const blade = BLADES.find((item): boolean => item.id === this.settings.blade) ?? BLADES[0];
-    for (let i = 1; i < this.trails.length; i++) {
-      const current = this.trails[i]; const previous = this.trails[i - 1];
-      if (current.pointer !== previous.pointer || Math.hypot(current.x - previous.x, current.y - previous.y) > this.width * 0.7) continue;
+    const previousByPointer = new Map<number, Trail>();
+    for (const current of this.trails) {
+      const previous = previousByPointer.get(current.pointer);
+      previousByPointer.set(current.pointer, current);
+      if (!previous || Math.hypot(current.x - previous.x, current.y - previous.y) > this.width * 0.7) continue;
       drawBladeSegment(ctx, previous, current, blade, current.life / 0.16);
     }
     ctx.globalAlpha = 1;

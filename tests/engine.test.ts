@@ -5,6 +5,7 @@ import { defaultSave } from '../src/storage';
 import type { FruitKind, Point, PowerUp } from '../src/game/rules';
 import { loadAdvancedArt } from '../src/game/advanced-art';
 import { paintLandscape } from '../src/game/art';
+import * as blades from '../src/game/blades';
 import { LEVELS, type Level } from '../src/game/levels';
 
 vi.mock('../src/game/art', (): object => ({ paintLandscape: vi.fn(), fruitSprite: vi.fn() }));
@@ -22,6 +23,8 @@ interface EngineProbe {
   endStroke: (pointer: number) => void;
   spawn: () => void;
   particles: unknown[];
+  canvas: HTMLCanvasElement;
+  render: () => void;
 }
 let engine: GameEngine;
 let probe: EngineProbe;
@@ -42,6 +45,7 @@ function pendingCombo(pointer = 1): void {
 
 beforeEach((): void => {
   const canvas = Object.assign(new EventTarget(), {
+    setPointerCapture: vi.fn(),
     getContext: (): object => new Proxy({}, { get: (): (() => void) => vi.fn() }),
     getBoundingClientRect: (): object => ({ width: 800, height: 600, left: 0, top: 0 }),
   });
@@ -151,6 +155,26 @@ describe('连斩跨状态结算', (): void => {
   it('暂停、取消与重复抬手只结算一次', (): void => {
     engine.start('zen'); pendingCombo(); engine.pause(); probe.endStroke(1); engine.pause();
     expect(engine.session.score).toBe(45); expect(engine.session.phase).toBe('paused');
+  });
+});
+
+describe('多指刀光', (): void => {
+  it('双指交错移动时分别绘制各自的连续轨迹', (): void => {
+    const draw = vi.spyOn(blades, 'drawBladeSegment');
+    try {
+      engine.start('zen');
+      for (const [type, pointerId, x, y] of [
+        ['pointerdown', 1, 100, 100], ['pointerdown', 2, 300, 200],
+        ['pointermove', 1, 120, 100], ['pointermove', 2, 320, 200],
+        ['pointermove', 1, 140, 100], ['pointermove', 2, 340, 200],
+      ] as const) {
+        probe.canvas.dispatchEvent(Object.assign(new Event(type), { pointerId, pointerType: 'touch', clientX: x, clientY: y }));
+      }
+      probe.render();
+      expect(draw.mock.calls.map(([, from, to]): number[] => [from.x, from.y, to.x, to.y])).toEqual([
+        [100, 100, 120, 100], [300, 200, 320, 200], [120, 100, 140, 100], [320, 200, 340, 200],
+      ]);
+    } finally { draw.mockRestore(); }
   });
 });
 
