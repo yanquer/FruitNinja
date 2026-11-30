@@ -13,7 +13,7 @@ async function fixture() {
   const server = createServer(async (request, response) => {
     const url = new URL(request.url, 'http://localhost');
     if (state.unavailable || (state.broken && url.pathname === '/a/assets/title-font.ttf')) { response.writeHead(503); response.end(); return; }
-    const path = resolve(root, url.pathname.replace(/^\/(?:a|b)\//, '').replace(/^\//, '') || 'index.html');
+    const path = resolve(root, url.pathname.replace(/^\/(?:a\/-nested|a|b)\//, '').replace(/^\//, '') || 'index.html');
     if (!path.startsWith(root + sep)) { response.writeHead(404); response.end(); return; }
     try {
       let body = await readFile(path);
@@ -57,6 +57,8 @@ for (const [name, launcher, options] of targets) {
   try {
     const context = await browser.newContext(); context.setDefaultTimeout(15000);
     const first = await context.newPage(); const sibling = await context.newPage();
+    const nested = await context.newPage();
+    await nested.goto(host.url + '/a/-nested/'); await ready(nested);
     await first.goto(host.url + '/a/'); await ready(first);
     await sibling.goto(host.url + '/b/'); await ready(sibling);
     await first.getByRole('button', { name: '自由切果', exact: true }).click(); await first.getByText('禅意模式', { exact: true }).click();
@@ -64,6 +66,12 @@ for (const [name, launcher, options] of targets) {
     await first.getByRole('button', { name: '暂停游戏' }).click();
     await first.evaluate(() => { window.updateSentinel = 'keep-this-round'; });
     assert.match(await first.evaluate(async () => (await fetch('./assets/icon.svg')).text()), /fixture-1/);
+    const previousCache = await first.evaluate(async () => {
+      for (const name of await caches.keys()) {
+        if (await caches.match(new URL('index.html', location.href), { cacheName: name })) return name;
+      }
+    });
+    assert(previousCache, '更新前必须存在当前目录的旧离线包');
     host.state.revision = 2;
     // 页面重载会销毁 evaluate 上下文；也属于需要明确报出的回归。
     assert.equal(await update(first).catch(() => 'page-reloaded'), 'activated');
@@ -71,15 +79,18 @@ for (const [name, launcher, options] of targets) {
     assert.equal(await first.evaluate(() => window.updateSentinel), 'keep-this-round', '版本更新不能重载并丢弃未结束的游戏');
     assert.equal(await first.evaluate(async () => (await (await fetch('./assets/icon.svg')).text()).includes('fixture-2')), true,
       '新离线包必须使用当前版本的同名资源');
+    assert.equal(await first.evaluate(name => caches.has(name), previousCache), false, '更新后应清理本目录的旧包');
     const siblingCached = await sibling.evaluate(async () => {
       for (const name of await caches.keys()) if (await (await caches.open(name)).match(location.href + 'index.html')) return true;
       return false;
     });
     assert(siblingCached, '更新一个子目录不得清除另一安装目录的离线入口');
+    assert(await nested.evaluate(async () => Boolean(await caches.match(new URL('index.html', location.href)))),
+      '上层安装和更新不得清除嵌套目录的离线入口');
     host.state.revision = 3; host.state.broken = true;
     assert.equal(await update(first), 'redundant', '缺失资源的新版本不得激活');
     host.state.unavailable = true;
-    for (const page of [first, sibling]) {
+    for (const page of [first, sibling, nested]) {
       await page.reload(); await ready(page);
       await page.getByRole('button', { name: '自由切果', exact: true }).click();
       await page.getByRole('button', { name: '开始游戏' }).click();
@@ -87,6 +98,6 @@ for (const [name, launcher, options] of targets) {
       await expect(page.getByRole('button', { name: '继续游戏' })).toBeVisible();
       assert.equal(await page.evaluate(async () => (await fetch('./uncached-network-probe')).status), 503);
     }
-    console.log(`${name}: update preserves round; sibling cache survives; failed update keeps old package; both subdirectories play with server unavailable`);
+    console.log(`${name}: update preserves round; sibling cache survives; failed update keeps old package; all three installation paths play with server unavailable`);
   } finally { await browser.close(); await host.close(); }
 }
