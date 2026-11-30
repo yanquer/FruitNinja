@@ -320,7 +320,7 @@ function bindEvents(): void {
   });
   document.addEventListener('keydown', (event: KeyboardEvent): void => {
     if (event.repeat || (event.code !== 'Space' && event.code !== 'Escape')) return;
-    if (resumeTimer) { event.preventDefault(); cancelResume(); showPause(); return; }
+    if (readyTimer || resumeTimer) { event.preventDefault(); showPause(); return; }
     if (game.session.phase === 'playing' && !dialog.open) { event.preventDefault(); game.pause(); showPause(); }
     else if (game.session.phase === 'paused' && modalKind === 'pause' && event.code === 'Space' && event.target === dialog) { event.preventDefault(); closeDialog(); }
   });

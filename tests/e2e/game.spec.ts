@@ -603,6 +603,24 @@ test('关卡通关保存星级、开放下一关并与自由模式战绩独立',
   await expect(page.locator('#dialog')).toContainText('12 枚水果');
 });
 
+for (const key of ['Escape', 'Space']) {
+  test(`开局准备期间按 ${key} 会暂停修行并取消自动开局`, async ({ page }): Promise<void> => {
+    await page.clock.install();
+    await page.goto('/');
+    await page.getByRole('button', { name: '开始修行', exact: true }).click();
+    await expect(page.locator('#level-ready')).toBeVisible();
+    await page.keyboard.press(key);
+    await expect(page.getByRole('button', { name: '继续游戏' })).toBeVisible({ timeout: 1500 });
+    await page.clock.fastForward(4000);
+    const phase = await page.evaluate(async (): Promise<string> => {
+      const { game } = await import(document.querySelector<HTMLScriptElement>('script[src*="/src/main.ts"]')!.src);
+      return game.session.phase;
+    });
+    expect(phase).toBe('paused');
+    await expect(page.locator('#level-ready')).toBeHidden();
+  });
+}
+
 test('未达目标不会开放下一关，开局准备失焦后不会后台恢复', async ({ page }): Promise<void> => {
   await page.goto('/'); await expect(page.locator('#app')).not.toHaveAttribute('inert', '');
   await page.getByRole('button', { name: '开始修行', exact: true }).click();
