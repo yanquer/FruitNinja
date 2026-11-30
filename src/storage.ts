@@ -7,6 +7,12 @@ export interface Settings { sound: boolean; particles: boolean; vibration: boole
 export interface RecordEntry { score: number; combo: number; rounds: number }
 export interface SaveData { version: 1; settings: Settings; records: Record<Mode, RecordEntry>; totalFruit: number; journey: Record<string, LevelRecord> }
 const KEY = 'fruit-dojo-save-v1';
+const MIGRATION_KEY = KEY + '-pending-legacy-settings';
+const settingKeys = ['art', 'blade', 'sound', 'particles', 'vibration'] as const;
+const unreadLegacy = new WeakSet<SaveData>();
+
+/** 供界面区分本次成绩已经写入、历史成绩仍待读取的情况。 */
+export function hasPendingLegacy(save: SaveData): boolean { return unreadLegacy.has(save); }
 
 /** 创建独立的默认存档，避免共享可变对象污染下一次读取。 */
 export function defaultSave(): SaveData {
@@ -79,8 +85,32 @@ function mergePending(latest: SaveData, base: SaveData, changed: SaveData, setti
   }
 }
 
+interface MigrationSave { save: SaveData; legacySettings?: (keyof Settings)[] }
+
+/** 读取当前成绩；旧档访问恢复时，合并独立保存的新成绩与显式修改过的偏好。 */
+function readTransactionSave(raw: string | null, base: SaveData, legacySettings?: (keyof Settings)[]): MigrationSave {
+  const current = readSave({ getItem: (): string | null => raw }, base);
+  if (raw !== null && !legacySettings) return { save: current };
+  let legacyText: string | null;
+  try { legacyText = localStorage.getItem(KEY); }
+  catch (error) {
+    console.warn('[storage] Legacy save read failed; deferring migration.', error);
+    return { save: raw === null ? defaultSave() : current, legacySettings: legacySettings ?? [] };
+  }
+  if (legacyText === null) return { save: current };
+  const legacy = readSave({ getItem: (): string | null => legacyText });
+  if (legacySettings) {
+    const defaults = defaultSave();
+    const edited = new Set<keyof Settings>(legacySettings);
+    // 兼容仅更新主记录的旧标签页，其已保存的非默认选择同样需要保留。
+    for (const key of settingKeys) if (current.settings[key] !== defaults.settings[key]) edited.add(key);
+    mergePending(legacy, defaults, current, edited);
+  }
+  return { save: legacy };
+}
+
 /** 在浏览器读写事务内读取并更新完整存档，跨标签页由数据库保证原子性。 */
-function transactSave(change: (raw: string | null) => SaveData): Promise<SaveData> {
+function transactSave(change: (raw: string | null, legacySettings?: (keyof Settings)[]) => MigrationSave): Promise<SaveData> {
   return new Promise((resolve, reject): void => {
     let settled = false; let database: IDBDatabase | undefined; let transaction: IDBTransaction | undefined; let failureCause: unknown;
     /** 只在结果确定后释放连接，避免超时后仍提交造成重试重复累计。 */
@@ -112,13 +142,21 @@ function transactSave(change: (raw: string | null) => SaveData): Promise<SaveDat
         let latest: SaveData;
         active.oncomplete = (): void => finish(undefined, latest);
         active.onabort = (): void => finish(failureCause ?? active.error ?? new Error('Save transaction aborted'));
-        const records = active.objectStore('saves'); const read = records.get(KEY);
+        const records = active.objectStore('saves');
+        // 同一事务按请求顺序读取；单独保存迁移标记，旧版标签页更新主记录也不会擦除它。
+        const marker = records.get(MIGRATION_KEY);
+        const read = records.get(KEY);
         read.onsuccess = (): void => {
-          try { latest = change(typeof read.result === 'string' ? read.result : null); records.put(JSON.stringify(latest), KEY); }
-          catch (error: unknown) { failureCause = error; active.abort(); }
+          try {
+            const legacySettings = Array.isArray(marker.result) ? settingKeys.filter((key): boolean => marker.result.includes(key)) : undefined;
+            const updated = change(typeof read.result === 'string' ? read.result : null, legacySettings);
+            latest = updated.save; records.put(JSON.stringify(latest), KEY);
+            if (updated.legacySettings) records.put(updated.legacySettings, MIGRATION_KEY);
+            else if (legacySettings) records.delete(MIGRATION_KEY);
+          } catch (error: unknown) { failureCause = error; active.abort(); }
         };
       } catch (error) {
-        if (transaction) transaction.abort(); else finish(error);
+        if (transaction) { failureCause = error; transaction.abort(); } else finish(error);
       }
     };
   });
@@ -139,7 +177,7 @@ export function updateSave(current: SaveData, change: (latest: SaveData) => void
       const before = { ...intended.settings };
       change(intended);
       // 即使连续失败期间改回原值，也保留显式修改过的字段及其最后选择。
-      for (const key of ['art', 'blade', 'sound', 'particles', 'vibration'] as const) {
+      for (const key of settingKeys) {
         if (before[key] !== intended.settings[key]) changedSettings.add(key);
       }
       return intended;
@@ -147,12 +185,23 @@ export function updateSave(current: SaveData, change: (latest: SaveData) => void
     try {
       if (storage) saved = writeSave(prepare(readSave(storage, base)), storage);
       else {
-        await transactSave((raw: string | null): SaveData => prepare(readSave({ getItem: (): string | null => raw }, base)));
+        let needsMigration = false;
+        await transactSave((raw, legacySettings): MigrationSave => {
+          const stored = readTransactionSave(raw, base, legacySettings);
+          const save = prepare(stored.save);
+          needsMigration = stored.legacySettings !== undefined;
+          if (!stored.legacySettings) return { save };
+          return { save, legacySettings: [...new Set([...stored.legacySettings, ...changedSettings])] };
+        });
+        if (needsMigration) unreadLegacy.add(current); else unreadLegacy.delete(current);
         saved = true;
       }
     } catch (error) {
       console.warn('[storage] Save transaction failed; retaining the change in memory.', error);
-      if (!intended) prepare(base);
+      if (!intended) {
+        const firstRead = !storage && !pending && !saveSnapshots.has(current);
+        prepare(firstRead ? readSave(undefined, base) : base);
+      }
     }
     Object.assign(current.settings, intended!.settings); current.records = intended!.records; current.totalFruit = intended!.totalFruit; current.journey = intended!.journey;
     saveSnapshots.set(current, structuredClone(current));

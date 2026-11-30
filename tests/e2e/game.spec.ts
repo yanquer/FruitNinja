@@ -378,6 +378,50 @@ test('两个标签页并发累计战绩不丢局数和水果', async ({ page, co
   await other.close();
 });
 
+test('旧存档暂时不可读时保留迁移机会，恢复后合并当前对局一次', async ({ page }): Promise<void> => {
+  await page.addInitScript((): void => {
+    const key = 'fruit-dojo-save-v1';
+    localStorage.setItem(key, JSON.stringify({ version: 1, totalFruit: 12, settings: { sound: false, particles: false }, records: { classic: { rounds: 4, score: 30, combo: 2 } } }));
+    const original = Storage.prototype.getItem;
+    Storage.prototype.getItem = function (name: string): string | null {
+      if (name === key && this === localStorage) throw new DOMException('Legacy read denied', 'SecurityError');
+      return original.call(this, name);
+    };
+    Object.assign(window, { restoreLegacyRead: (): void => { Storage.prototype.getItem = original; } });
+  });
+  const warnings: string[] = [];
+  page.on('console', (message): void => { if (message.type() === 'warning') warnings.push(message.text()); });
+  await openGame(page);
+  await expect(page.locator('#toast')).toContainText('旧战绩暂时无法读取');
+  await page.getByRole('button', { name: '关闭音效' }).click();
+  await page.getByRole('button', { name: '开启音效' }).click();
+  await page.getByRole('button', { name: '开始游戏' }).click();
+  await page.evaluate(async (): Promise<void> => {
+    const { game } = await import(document.querySelector<HTMLScriptElement>('script[src*="/src/main.ts"]')!.src);
+    game.session.slice(); game.session.bomb();
+  });
+  await page.getByRole('button', { name: '返回道场', exact: true }).click();
+  await page.reload();
+  await page.getByRole('button', { name: /我的战绩/ }).click();
+  await expect(page.getByRole('dialog')).toContainText('1 枚水果');
+  await page.getByRole('button', { name: '关闭', exact: true }).click();
+  expect(warnings.some((text: string): boolean => text.includes('Legacy read denied'))).toBe(true);
+  await page.evaluate((): void => (window as Window & { restoreLegacyRead: () => void }).restoreLegacyRead());
+  await page.getByRole('button', { name: /我的战绩/ }).click();
+  await expect(page.getByRole('dialog')).toContainText('13 枚水果');
+  await expect(page.getByRole('row').filter({ hasText: '经典模式' }).locator('td').last()).toHaveText('5');
+  await page.reload();
+  await page.getByRole('button', { name: /我的战绩/ }).click();
+  await expect(page.getByRole('dialog')).toContainText('13 枚水果');
+  const settings = await page.evaluate(async () => {
+    const { defaultSave, updateSave } = await import('/src/storage.ts'); const current = defaultSave();
+    await updateSave(current, (): void => {}); return current.settings;
+  });
+  expect(settings).toMatchObject({ sound: true, particles: false });
+  await expect(page.getByRole('row').filter({ hasText: '经典模式' }).locator('td').first()).toHaveText('30');
+  await expect(page.getByRole('row').filter({ hasText: '经典模式' }).locator('td').last()).toHaveText('5');
+});
+
 test('旧存档迁移且存储失败恢复后保留每一局', async ({ page }): Promise<void> => {
   await page.goto('/');
   await page.evaluate(async (): Promise<void> => {

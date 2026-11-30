@@ -30,6 +30,25 @@ describe('数据库故障收口', (): void => {
     await Promise.resolve(); request.onsuccess!();
     expect(await operation).toBe(false); expect(close).toHaveBeenCalledOnce(); expect(save.records.arcade.rounds).toBe(1);
   });
+  it('读取迁移标记失败时回滚事务并保留原始原因', async (): Promise<void> => {
+    const warning = vi.spyOn(console, 'warn').mockImplementation((): void => {});
+    const cause = new DOMException('Migration marker read failed', 'InvalidStateError');
+    const active = {
+      objectStore: (): object => ({ get: (): never => { throw cause; } }),
+      onabort: null as (() => void) | null,
+      /** 按测试夹具的回滚时序通知事务取消。 */
+      abort(): void { this.onabort?.(); },
+    };
+    const close = vi.fn(); const save = defaultSave();
+    const request = { result: { close, transaction: (): object => active }, onsuccess: null as (() => void) | null };
+    vi.stubGlobal('indexedDB', { open: (): object => request });
+    vi.stubGlobal('localStorage', { getItem: (): null => null });
+    const operation = updateSave(save, (latest: SaveData): void => { latest.totalFruit++; });
+    await Promise.resolve(); request.onsuccess!();
+    expect(await operation).toBe(false); expect(close).toHaveBeenCalledOnce();
+    expect(warning).toHaveBeenCalledWith(expect.stringContaining('Save transaction failed'), cause);
+    expect(save.totalFruit).toBe(1);
+  });
   it('事务超时先等待回滚，再允许队列重试，避免重复结算', async (): Promise<void> => {
     vi.useFakeTimers(); vi.spyOn(console, 'warn').mockImplementation((): void => {});
     const read = { result: null, onsuccess: null as (() => void) | null };

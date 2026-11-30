@@ -7,13 +7,13 @@ import { achievements, type Achievement } from './game/achievements';
 import { BLADES, bladeProgress, type BladeId } from './game/blades';
 import { mountArmory, paintBladePreview } from './armory';
 import type { Session, GameResult } from './game/session';
-import { readSave, updateSave, type ArtStyle, type SaveData } from './storage';
+import { defaultSave, hasPendingLegacy, updateSave, type ArtStyle, type SaveData } from './storage';
 import { icon } from './icons';
 import { fruitSprite } from './game/art';
 import type { FruitKind } from './game/rules';
 import { CHAPTERS, LEVELS, findLevel, levelGoal, levelUnlocked, recommendedLevel, type Level } from './game/levels';
 
-const save = readSave();
+const save = defaultSave();
 let selectedMode: Mode = 'classic';
 let selectedLevel: Level = LEVELS[0];
 let selectedChapter = 0;
@@ -680,6 +680,7 @@ async function persist(change: (latest: SaveData) => void): Promise<boolean> {
   try {
     const saved = await updateSave(save, change);
     if (!saved) toast('当前浏览器无法保存记录，本次仍可正常游玩。');
+    else if (hasPendingLegacy(save)) toast('本机存档已保存。旧战绩暂时无法读取，恢复后会自动合并。');
     updateSound(); updateBest();
     if (!element('#menu').hidden) renderJourney();
     void syncArt();
