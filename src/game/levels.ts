@@ -36,7 +36,8 @@ export function findLevel(id: string | undefined): Level | undefined { return LE
 /** 一星通关后开放下一关，已通关关卡始终可重玩。 */
 export function levelUnlocked(level: Level, records: Record<string, LevelRecord>): boolean {
   const index = LEVELS.indexOf(level);
-  return index === 0 || (records[LEVELS[index - 1]?.id]?.stars ?? 0) > 0;
+  if (index <= 0) return index === 0;
+  return (records[level.id]?.stars ?? 0) > 0 || (records[LEVELS[index - 1].id]?.stars ?? 0) > 0;
 }
 
 /** 推荐首个已开放但未通关的关卡，全部完成后推荐最后一关。 */

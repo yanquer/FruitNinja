@@ -607,6 +607,24 @@ async function startJourney(page: Page): Promise<void> {
   await expect(page.locator('#level-ready')).toBeHidden({ timeout: 5000 });
 }
 
+test('前关记录缺失时仍能重玩已通关的关卡', async ({ page }): Promise<void> => {
+  await page.addInitScript((): void => {
+    localStorage.setItem('fruit-dojo-save-v1', JSON.stringify({
+      version: 1, journey: {
+        'bamboo-2': { stars: 2, score: 300, combo: 3, attempts: 1 },
+        'bamboo-4': { stars: 0, score: 10, combo: 1, attempts: 1 },
+      },
+    }));
+  });
+  await page.goto('/');
+  await expect(page.locator('#journey-stars')).toHaveText('2 / 36 星');
+  await expect(page.locator('[data-level="bamboo-4"]')).toHaveAccessibleName(/待解锁/);
+  await expect(page.locator('[data-level="bamboo-3"]')).toHaveAccessibleName(/0 星/);
+  await page.locator('[data-level="bamboo-2"]').click();
+  await page.getByRole('button', { name: '再战此关', exact: true }).click({ timeout: 3000 });
+  await expect(page.locator('#ready-name')).toHaveText('连成一线');
+});
+
 test('修行首页按章节展示锁定关卡，小横屏完整显示目标与详情', async ({ page }): Promise<void> => {
   await page.setViewportSize({ width: 568, height: 320 });
   await page.goto('/'); await expect(page.locator('#app')).not.toHaveAttribute('inert', '');
