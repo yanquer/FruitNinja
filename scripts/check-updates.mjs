@@ -17,8 +17,10 @@ async function fixture() {
     if (!path.startsWith(root + sep)) { response.writeHead(404); response.end(); return; }
     try {
       let body = await readFile(path);
-      if (url.pathname === '/a/service-worker.js') body = Buffer.from(body.toString().replace(/"revision":"([^"]+)"/, `"revision":"fixture-${state.revision}"`));
-      response.writeHead(200, { 'content-type': types[extname(path)] ?? 'application/octet-stream', 'cache-control': 'no-store' }); response.end(body);
+      if (url.pathname === '/a/service-worker.js') body = Buffer.from(body.toString().replace(/"revision":"[^"]+"(?=,"url":"assets\/icon\.svg")/, `"revision":"fixture-${state.revision}"`));
+      const isVersionedIcon = url.pathname === '/a/assets/icon.svg';
+      if (isVersionedIcon) body = Buffer.concat([body, Buffer.from(`<!-- fixture-${state.revision} -->`)]);
+      response.writeHead(200, { 'content-type': types[extname(path)] ?? 'application/octet-stream', 'cache-control': isVersionedIcon ? 'max-age=3600' : 'no-store' }); response.end(body);
     } catch { response.writeHead(404); response.end(); }
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
@@ -61,11 +63,14 @@ for (const [name, launcher, options] of targets) {
     await first.getByRole('button', { name: '开始游戏' }).click();
     await first.getByRole('button', { name: '暂停游戏' }).click();
     await first.evaluate(() => { window.updateSentinel = 'keep-this-round'; });
+    assert.match(await first.evaluate(async () => (await fetch('./assets/icon.svg')).text()), /fixture-1/);
     host.state.revision = 2;
     // 页面重载会销毁 evaluate 上下文；也属于需要明确报出的回归。
     assert.equal(await update(first).catch(() => 'page-reloaded'), 'activated');
     await expect(first.getByRole('button', { name: '继续游戏' })).toBeVisible();
     assert.equal(await first.evaluate(() => window.updateSentinel), 'keep-this-round', '版本更新不能重载并丢弃未结束的游戏');
+    assert.equal(await first.evaluate(async () => (await (await fetch('./assets/icon.svg')).text()).includes('fixture-2')), true,
+      '新离线包必须使用当前版本的同名资源');
     const siblingCached = await sibling.evaluate(async () => {
       for (const name of await caches.keys()) if (await (await caches.open(name)).match(location.href + 'index.html')) return true;
       return false;

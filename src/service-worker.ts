@@ -8,14 +8,17 @@ const manifest = self.__WB_MANIFEST;
 const root = new URL('./', self.location.href);
 const prefix = `fruit-dojo-${encodeURIComponent(root.href)}-`;
 const cacheName = prefix + manifest.map((entry): string => entry.revision ?? entry.url).join('|');
-const urls = manifest.map((entry): string => new URL(entry.url, root).href);
+// 同名资源的内容随 revision 变化，安装时必须重新获取，避免把 HTTP 缓存里的旧内容带入新包。
+const requests = manifest.map((entry): Request => new Request(new URL(entry.url, root), {
+  cache: entry.revision === null ? 'default' : 'reload',
+}));
 
 /** 安装时完整缓存资源，任何资源失败都不激活残缺的新版本。 */
 async function installOfflinePackage(): Promise<void> {
   const alreadyCached = await caches.has(cacheName);
   try {
     const cache = await caches.open(cacheName);
-    await cache.addAll(urls);
+    await cache.addAll(requests);
     await self.skipWaiting();
   } catch (error) {
     if (!alreadyCached) await caches.delete(cacheName);
