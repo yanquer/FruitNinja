@@ -183,19 +183,26 @@ test('数据库打开挂起时仍能开局，恢复后只保存一次本局成�
   expect(errors).toEqual([]);
 });
 
-/** 在测试环境读取正在飞行的真实水果位置，切割仍由浏览器指针输入完成。 */
+/** 在应用创建动画循环前固定帧时钟，使真实指针输入始终落在取样时的画面上。 */
+async function openGameWithFrameClock(page: Page): Promise<string[]> {
+  await page.clock.install({ time: new Date(0) });
+  await page.clock.pauseAt(new Date(1000));
+  return openGame(page);
+}
+
+/** 推进真实抛果物理至弧顶并读取同一枚水果，指针划过期间保持该帧。 */
 async function flyingFruit(page: Page): Promise<{ x: number; y: number }> {
-  await expect.poll(async (): Promise<boolean> => page.evaluate(async (): Promise<boolean> => {
-    // 使用入口的完整 URL，避免 HMR 时间戳导致模块重复初始化。
-    const { game } = await import(document.querySelector<HTMLScriptElement>('script[src*="/src/main.ts"]')!.src);
-    return game.fruits.some((fruit: { kind: string; y: number; vy: number }): boolean => fruit.kind !== 'bomb' && fruit.y < innerHeight * 0.65 && Math.abs(fruit.vy) < 100);
-  }), { intervals: [30], timeout: 8000 }).toBe(true);
-  return page.evaluate(async (): Promise<{ x: number; y: number }> => {
-    // 仅测试读取引擎位置，不在产品中暴露调试入口。
-    const { game } = await import(document.querySelector<HTMLScriptElement>('script[src*="/src/main.ts"]')!.src);
-    const fruit = game.fruits.filter((item: { kind: string }): boolean => item.kind !== 'bomb').sort((a: { vy: number }, b: { vy: number }): number => Math.abs(a.vy) - Math.abs(b.vy))[0];
-    return { x: fruit.x, y: fruit.y };
-  });
+  for (let elapsed = 0; elapsed < 8000; elapsed += 100) {
+    await page.clock.runFor(100);
+    const target = await page.evaluate(async (): Promise<{ x: number; y: number } | null> => {
+      const { game } = await import(document.querySelector<HTMLScriptElement>('script[src*="/src/main.ts"]')!.src);
+      const fruit = game.fruits.find((item: { kind: string; y: number; vy: number }): boolean =>
+        item.kind !== 'bomb' && item.y < innerHeight * 0.65 && Math.abs(item.vy) < 100);
+      return fruit ? { x: fruit.x, y: fruit.y } : null;
+    });
+    if (target) return target;
+  }
+  throw new Error('推进 8 秒后仍未观测到可切割的弧顶水果');
 }
 
 test('真实高级素材切换、刷新恢复和基础画面回切', async ({ page }): Promise<void> => {
@@ -258,7 +265,7 @@ test('基础版默认选中，高级美术可选且其他设置正常保存', as
 });
 
 for (const style of ['basic', 'advanced'] as const) test(`${style} 美术下鼠标或触屏切水果，暂停冻结，再次开局清零`, async ({ page, isMobile }): Promise<void> => {
-  await openGame(page);
+  await openGameWithFrameClock(page);
   if (style === 'advanced') {
     await page.getByRole('button', { name: '游戏设置' }).click(); await page.getByRole('radio', { name: /高级版/ }).check();
     await expect(page.locator('#app')).toHaveAttribute('data-art', 'advanced');
@@ -268,6 +275,7 @@ for (const style of ['basic', 'advanced'] as const) test(`${style} 美术下鼠�
   const fruit = await flyingFruit(page);
   if (isMobile) await page.touchscreen.tap(fruit.x, fruit.y);
   else { await page.mouse.move(fruit.x - 60, fruit.y); await page.mouse.down(); await page.mouse.move(fruit.x + 60, fruit.y, { steps: 4 }); await page.mouse.up(); }
+  await page.clock.resume();
   await expect.poll(async (): Promise<number> => Number(await page.locator('#score').textContent())).toBeGreaterThanOrEqual(10);
   await page.getByRole('button', { name: '暂停游戏' }).click();
   const closeBox = await page.getByRole('button', { name: '关闭', exact: true }).boundingBox();
@@ -571,11 +579,15 @@ test('修行首页按章节展示锁定关卡，小横屏完整显示目标与�
 });
 
 test('关卡使用真实指针切果，局内目标更新且暂停冻结波次', async ({ page, isMobile }): Promise<void> => {
-  const errors = await openGame(page); await page.getByRole('button', { name: '修行之路', exact: true }).click();
-  await startJourney(page); await expect(page.locator('#level-hud-name')).toHaveText('竹庭 · 第一刀');
+  const errors = await openGameWithFrameClock(page); await page.getByRole('button', { name: '修行之路', exact: true }).click();
+  await page.getByRole('button', { name: '开始修行', exact: true }).click();
+  await expect(page.locator('#level-ready')).toBeVisible();
+  await page.clock.fastForward(3000);
+  await expect(page.locator('#level-ready')).toBeHidden(); await expect(page.locator('#level-hud-name')).toHaveText('竹庭 · 第一刀');
   const fruit = await flyingFruit(page);
   if (isMobile) await page.touchscreen.tap(fruit.x, fruit.y);
   else { await page.mouse.move(fruit.x - 45, fruit.y); await page.mouse.down(); await page.mouse.move(fruit.x + 45, fruit.y, { steps: 3 }); await page.mouse.up(); }
+  await page.clock.resume();
   await expect.poll(async (): Promise<number> => Number(await page.locator('#score').textContent())).toBeGreaterThanOrEqual(10);
   await expect(page.locator('#level-objectives')).not.toContainText('水果 0 / 12');
   await page.getByRole('button', { name: '暂停游戏' }).click();
