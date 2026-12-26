@@ -133,6 +133,12 @@ export class GameEngine {
   }
   /** 移动时检测整段轨迹并保留有界刀光历史。 */
   private pointerMove(event: PointerEvent): void {
+    // 组合按键时，左键按下和松开可能仅触发 pointermove。
+    if (event.pointerType === 'mouse' && event.button === 0 && (event.buttons & ~1)) {
+      if (event.buttons & 1) this.pointerDown(event);
+      else this.endStroke(event.pointerId);
+      return;
+    }
     const stroke = this.strokes.get(event.pointerId);
     if (!stroke || this.session.phase !== 'playing') return;
     const point = this.point(event); this.cut(stroke.point, point, event.pointerId);

@@ -296,6 +296,25 @@ for (const style of ['basic', 'advanced'] as const) test(`${style} 美术下鼠�
   await expect(page.getByRole('button', { name: '开始游戏' })).toBeVisible();
 });
 
+test('按住中键再按左键也能划过水果得分', async ({ page, isMobile }): Promise<void> => {
+  test.skip(isMobile, '仅验证桌面鼠标组合键');
+  await openGameWithFrameClock(page);
+  await page.getByText('禅意模式', { exact: true }).click();
+  await page.getByRole('button', { name: '开始游戏' }).click();
+  const fruit = await flyingFruit(page);
+  await page.mouse.move(fruit.x, 150);
+  await page.mouse.down({ button: 'middle' }); await page.mouse.down();
+  await page.mouse.move(fruit.x, fruit.y);
+  await page.mouse.up();
+  expect(await page.evaluate(async (): Promise<number> => {
+    const { game } = await import(document.querySelector<HTMLScriptElement>('script[src*="/src/main.ts"]')!.src);
+    return game.session.bestCombo;
+  })).toBeGreaterThanOrEqual(1);
+  await page.mouse.up({ button: 'middle' });
+  await page.clock.resume();
+  await expect.poll(async (): Promise<number> => Number(await page.locator('#score').textContent())).toBeGreaterThanOrEqual(10);
+});
+
 test('计时结束显示结算并且只保存一次战绩', async ({ page }): Promise<void> => {
   await openGame(page); await page.getByText('街机模式', { exact: true }).click(); await page.getByRole('button', { name: '开始游戏' }).click();
   await page.evaluate(async (): Promise<void> => {
