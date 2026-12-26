@@ -120,6 +120,7 @@ function modeOption(mode: Mode, fruit: FruitKind, detail: string): string {
 
 /** 在修行与自由模式之间切换，保留双方的关卡及模式选择。 */
 function switchMenu(view: 'journey' | 'free'): void {
+  if (view !== menuView) viewRevision++;
   menuView = view;
   element('#journey-panel').hidden = view !== 'journey'; element('#free-panel').hidden = view !== 'free';
   element('#nav-journey').setAttribute('aria-pressed', String(view === 'journey'));

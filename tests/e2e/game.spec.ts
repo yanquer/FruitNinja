@@ -110,6 +110,17 @@ test('迟到的战绩读取不能遮挡已经开始的对局', async ({ page }):
   await expect(page.locator('#hud')).toBeVisible(); expect(errors).toEqual([]);
 });
 
+test('切换游玩方式后，迟到的战绩不遮挡修行路线', async ({ page }): Promise<void> => {
+  await openGame(page);
+  await delayNextSave(page); await page.getByRole('button', { name: /我的战绩/ }).click();
+  await page.getByRole('button', { name: '修行之路', exact: true }).click();
+  await releaseSave(page);
+  await expect(page.locator('#dialog')).not.toBeVisible();
+  await expect(page.locator('#journey-panel')).toBeVisible();
+  await page.getByRole('button', { name: /我的战绩/ }).click();
+  await expect(page.getByRole('table', { name: '自由切果' })).toBeVisible();
+});
+
 test('迟到的战绩读取不替换用户随后打开的设置', async ({ page }): Promise<void> => {
   await openGame(page); await expect(page.locator('#app')).toHaveAttribute('aria-busy', 'false');
   await delayNextSave(page); await page.getByRole('button', { name: /我的战绩/ }).click();
