@@ -340,6 +340,22 @@ test('截止前未抬手的连斩进入结算并持久化完整分数', async ({
   await expect(row.locator('td').nth(0)).toHaveText('45'); await expect(row.locator('td').nth(2)).toHaveText('1');
 });
 
+test('跨页合并存档后，设置开关与当前生效的音效一致', async ({ page, context }): Promise<void> => {
+  await openGame(page);
+  await page.getByRole('button', { name: '游戏设置' }).click();
+  await expect(page.locator('#setting-sound')).toBeChecked();
+  const other = await context.newPage(); await openGame(other);
+  await other.getByRole('button', { name: '关闭音效' }).click();
+  await expect(other.locator('#app')).toHaveAttribute('aria-busy', 'false');
+  await other.close();
+  await page.getByText('果汁特效', { exact: true }).click();
+  await expect(page.locator('#app')).toHaveAttribute('aria-busy', 'false');
+  await expect(page.locator('#sound')).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('#setting-sound')).not.toBeChecked();
+  await expect(page.locator('#setting-particles')).not.toBeChecked();
+  await expect(page.locator('#setting-vibration')).toBeChecked();
+});
+
 test('旧标签页修改设置不覆盖另一页的新战绩', async ({ page, context }): Promise<void> => {
   await openGame(page); const other = await context.newPage(); await openGame(other);
   await page.bringToFront(); await page.getByText('街机模式', { exact: true }).click();

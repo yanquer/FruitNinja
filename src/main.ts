@@ -683,6 +683,12 @@ async function persist(change: (latest: SaveData) => void): Promise<boolean> {
     if (!saved) toast('当前浏览器无法保存记录，本次仍可正常游玩。');
     else if (hasPendingLegacy(save)) toast('本机存档已保存。旧战绩暂时无法读取，恢复后会自动合并。');
     updateSound(); updateBest();
+    // 最后一笔保存合并其他标签页的偏好后再回显，避免覆盖仍在排队的操作。
+    if (modalKind === 'settings' && pendingSaves === 1) {
+      for (const key of ['sound', 'particles', 'vibration'] as const) {
+        element<HTMLInputElement>(`#setting-${key}`).checked = save.settings[key];
+      }
+    }
     if (!element('#menu').hidden) renderJourney();
     void syncArt();
     return saved;
