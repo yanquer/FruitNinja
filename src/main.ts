@@ -245,10 +245,11 @@ function showLevelResult(result: GameResult, unlocked: Achievement[], newBlades:
   const level = findLevel(result.levelId)!; const stars = result.stars ?? 0;
   const next = LEVELS[LEVELS.indexOf(level) + 1];
   const nextAvailable = stars > 0 && next && levelUnlocked(next, save.journey);
-  const title = stars ? next ? '这一程，过关。' : '十二关，出师。' : '再试一次，找准节奏。';
+  const graduated = stars > 0 && !next && LEVELS.every((item: Level): boolean => (save.journey[item.id]?.stars ?? 0) > 0);
+  const title = stars ? graduated ? '十二关，出师。' : '这一程，过关。' : '再试一次，找准节奏。';
   const reward = newBlades.length ? `新刀刃解锁 · ${newBlades.join('、')}`
     : unlocked.length ? `成就达成 · ${unlocked.map((item: Achievement): string => item.name).join('、')}`
-      : stars && !next ? '全部关卡已通过，可以重玩收集更多星星。' : '每一次出刀，都算练习。';
+      : graduated ? '全部关卡已通过，可以重玩收集更多星星。' : '每一次出刀，都算练习。';
   openDialog('level-result', `
     ${dialogHeader(title)}
     <p class="dialog-description">${level.name} · ${result.reason}${saved ? '' : ' · 保存失败，进度暂存于当前会话'}</p>

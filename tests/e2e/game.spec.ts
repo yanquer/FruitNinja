@@ -625,6 +625,35 @@ test('前关记录缺失时仍能重玩已通关的关卡', async ({ page }): Pr
   await expect(page.locator('#ready-name')).toHaveText('连成一线');
 });
 
+for (const complete of [false, true]) {
+  test(`末关结算按实际星级判断全部通关，前十一关完整=${complete}`, async ({ page }): Promise<void> => {
+    await page.goto('/');
+    await expect(page.locator('#app')).not.toHaveAttribute('inert', '');
+    await page.evaluate(async (all: boolean): Promise<void> => {
+      const { updateSave, defaultSave } = await import('/src/storage.ts');
+      const { LEVELS } = await import('/src/game/levels.ts');
+      await updateSave(defaultSave(), (save: ReturnType<typeof defaultSave>): void => {
+        for (const level of LEVELS.slice(0, -1)) {
+          save.journey[level.id] = { stars: all || level.id === 'moon-3' ? 1 : 0, score: 800, combo: 5, attempts: 1 };
+        }
+      });
+    }, complete);
+    await page.reload();
+    await expect(page.locator('#journey-progress')).toHaveText(complete ? '11 / 12' : '1 / 12');
+    await page.locator('[data-chapter="2"]').click();
+    await page.locator('[data-level="moon-4"]').click();
+    await startJourney(page);
+    await page.evaluate(async (): Promise<void> => {
+      const { game } = await import(document.querySelector<HTMLScriptElement>('script[src*="/src/main.ts"]')!.src);
+      for (let index = 0; index < 60; index++) game.session.slice();
+      game.session.combo(5); game.session.tick(45);
+    });
+    await expect(page.locator('#journey-progress')).toHaveText(complete ? '12 / 12' : '2 / 12');
+    await expect(page.locator('#dialog-title')).toHaveText(complete ? '十二关，出师。' : '这一程，过关。');
+    await expect(page.locator('.result-unlocks')).toContainText(complete ? '全部关卡已通过' : '每一次出刀');
+  });
+}
+
 test('修行首页按章节展示锁定关卡，小横屏完整显示目标与详情', async ({ page }): Promise<void> => {
   await page.setViewportSize({ width: 568, height: 320 });
   await page.goto('/'); await expect(page.locator('#app')).not.toHaveAttribute('inert', '');
