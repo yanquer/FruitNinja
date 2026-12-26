@@ -134,6 +134,11 @@ describe('引擎真实时间', (): void => {
 });
 
 describe('连斩跨状态结算', (): void => {
+  it('末帧从 59.983 秒恰好到 60 秒时仍结算未抬手的连斩', (): void => {
+    engine.start('arcade'); engine.session.tick(59.983); pendingCombo();
+    probe.lastTime = 60983; probe.frame(61000);
+    expect(callbacks.end).toHaveBeenCalledWith(expect.objectContaining({ elapsed: 60, score: 45, sliced: 3, combo: 3 }));
+  });
   it('倒计时结束前已命中的三枚水果仍获得十五分奖励', (): void => {
     engine.start('arcade'); engine.session.tick(59.99); pendingCombo(); probe.update(0.02);
     expect(engine.session.result()).toMatchObject({ score: 45, sliced: 3, combo: 3 });

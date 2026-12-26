@@ -266,7 +266,8 @@ export class GameEngine {
     if (this.session.effects.double > 0 && delta >= this.session.effects.double) {
       for (const stroke of this.strokes.values()) this.awardCombo(stroke);
     }
-    if (this.session.duration && delta >= this.session.remaining) this.settleStrokes();
+    // 与 Session.tick 使用相同的加法，避免浮点减法令末帧跳过连斩结算。
+    if (this.session.duration && this.session.elapsed + delta >= this.session.duration) this.settleStrokes();
     this.session.tick(delta);
     if (this.session.phase !== 'playing') return;
     // 有界子步保持低帧率下的抛物线与波次节奏，长卡顿最多追赶 120 毫秒。
