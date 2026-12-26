@@ -61,6 +61,11 @@ export function writeSave(data: SaveData, storage?: Pick<Storage, 'setItem'>): b
   catch (error) { console.warn('[storage] Unable to persist local save.', error); return false; }
 }
 
+/** 旧 WebView 缺少原生深拷贝时，按存档自身的 JSON 格式隔离快照。 */
+function cloneSave(save: SaveData): SaveData {
+  return typeof structuredClone === 'function' ? structuredClone(save) : JSON.parse(JSON.stringify(save));
+}
+
 let saveQueue: Promise<void> = Promise.resolve();
 const pendingSaves = new WeakMap<SaveData, { base: SaveData; changed: SaveData; settings: Set<keyof Settings> }>();
 const saveSnapshots = new WeakMap<SaveData, SaveData>();
@@ -169,10 +174,10 @@ export function updateSave(current: SaveData, change: (latest: SaveData) => void
     const pending = pendingSaves.get(current); let intended: SaveData | undefined;
     const changedSettings = new Set<keyof Settings>(pending?.settings);
     // 界面可能已乐观修改设置；失败恢复的基线必须取上次完成保存流程的快照。
-    let base = structuredClone(pending?.base ?? saveSnapshots.get(current) ?? current); let saved = false;
+    let base = cloneSave(pending?.base ?? saveSnapshots.get(current) ?? current); let saved = false;
     /** 基于事务读取的数据应用增量，保留失败恢复所需的原始快照。 */
     const prepare = (latest: SaveData): SaveData => {
-      base = structuredClone(latest); intended = structuredClone(latest);
+      base = cloneSave(latest); intended = cloneSave(latest);
       if (pending) mergePending(intended, pending.base, pending.changed, pending.settings);
       const before = { ...intended.settings };
       change(intended);
@@ -204,9 +209,9 @@ export function updateSave(current: SaveData, change: (latest: SaveData) => void
       }
     }
     Object.assign(current.settings, intended!.settings); current.records = intended!.records; current.totalFruit = intended!.totalFruit; current.journey = intended!.journey;
-    saveSnapshots.set(current, structuredClone(current));
+    saveSnapshots.set(current, cloneSave(current));
     if (saved) pendingSaves.delete(current);
-    else pendingSaves.set(current, { base, changed: structuredClone(current), settings: changedSettings });
+    else pendingSaves.set(current, { base, changed: cloneSave(current), settings: changedSettings });
     return saved;
   });
   saveQueue = operation.then((): void => {}, (): void => {});

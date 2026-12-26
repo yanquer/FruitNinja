@@ -21,6 +21,20 @@ describe('装备偏好恢复', (): void => {
 });
 
 describe('数据库故障收口', (): void => {
+  it('缺少 structuredClone 时仍能保留失败的结算并在恢复后仅写入一次', async (): Promise<void> => {
+    vi.stubGlobal('structuredClone', undefined);
+    vi.spyOn(console, 'warn').mockImplementation((): void => {});
+    const save = defaultSave();
+    let raw = JSON.stringify(save);
+    const storage = { getItem: (): string => raw, setItem: (_key: string, value: string): void => { raw = value; } };
+    const blocked = { ...storage, setItem: (): never => { throw new Error('QuotaExceededError'); } };
+    expect(await updateSave(save, (latest: SaveData): void => { latest.records.arcade.rounds++; }, blocked)).toBe(false);
+    expect(save.records.arcade.rounds).toBe(1);
+    expect(readSave(storage).records.arcade.rounds).toBe(0);
+    expect(await updateSave(save, (): void => {}, storage)).toBe(true);
+    expect(await updateSave(save, (): void => {}, storage)).toBe(true);
+    expect(readSave(storage).records.arcade.rounds).toBe(1);
+  });
   it('事务创建异常返回失败并关闭连接，后续保存仍能恢复', async (): Promise<void> => {
     vi.spyOn(console, 'warn').mockImplementation((): void => {});
     const close = vi.fn();
