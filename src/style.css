@@ -35,7 +35,7 @@ svg { width: 22px; height: 22px; flex-shrink: 0; }
 .icon-button { width: 44px; height: 44px; display: inline-grid; place-items: center; border-radius: 50%; background: #0c211ab3; color: var(--ink); }
 .icon-button:hover { background: #355849; }
 .menu {
-  position: relative; z-index: 1; height: 100%; display: grid; grid-template-columns: 31% minmax(0, 1fr);
+  position: relative; z-index: 1; height: 100%; display: grid; grid-template-rows: minmax(0, 1fr); grid-template-columns: 31% minmax(0, 1fr);
   align-items: center; column-gap: 8%; pointer-events: none;
   padding: 110px max(7vw, env(safe-area-inset-right)) 110px max(7vw, env(safe-area-inset-left));
 }
@@ -612,8 +612,6 @@ dialog[data-kind="result"] #return { grid-area: return; margin: 0; min-height: 4
   .text-button { padding-inline: 8px; gap: 6px; }
   .record-value { padding-left: 6px; }
   .input-hint { display: none; }
-  .mode-fruit { width: 64px; height: 64px; }
-  .mode-description { margin: 8px 0; }
   h1 { font-size: 60px; }
   .equipment-button { margin-top: 8px; }
   .equipment-button small { display: none; }
@@ -732,7 +730,7 @@ dialog[data-kind="level-result"] { width: min(700px, calc(100% - 32px)); }
 .objective-result strong { color: var(--ink); font-weight: 500; font-variant-numeric: tabular-nums; }
 .level-result-actions { display: grid; grid-template-columns: 1fr 1.4fr; gap: 16px; }
 .level-result-actions button { min-height: 48px; }
-@media (max-width: 1100px), (max-height: 760px) {
+@media (max-width: 1100px), (max-height: 840px) {
   .menu { padding-top: 90px; padding-bottom: 90px; }
   .title-eyebrow { margin-bottom: 20px; font-size: 10px; letter-spacing: 3px; }
   .journey-summary { margin-top: 24px; gap: 8px; }
@@ -747,7 +745,7 @@ dialog[data-kind="level-result"] { width: min(700px, calc(100% - 32px)); }
   .level-detail { padding-top: 16px; }
   .level-launch { margin-top: 18px; }
 }
-@media (max-height: 600px) and (orientation: landscape) {
+@media (max-height: 720px) and (orientation: landscape) {
   .menu { padding: 70px max(5vw, env(safe-area-inset-right)) 68px max(5vw, env(safe-area-inset-left)); grid-template-columns: 27% minmax(0, 1fr); gap: 7%; }
   .play-navigation { gap: 20px; }
   .play-navigation button { font-size: 12px; }
@@ -792,7 +790,7 @@ dialog[data-kind="level-result"] { width: min(700px, calc(100% - 32px)); }
   .level-result-review > p { margin-bottom: 10px; }
   dialog[data-kind="level-result"] .dialog-description { margin-bottom: 10px; }
 }
-@media (max-height: 420px) and (orientation: landscape) {
+@media (max-height: 520px) and (orientation: landscape) {
   .menu { padding-top: 60px; padding-bottom: 58px; gap: 5%; }
   .topbar { gap: 12px; }
   .title-eyebrow { font-size: 9px; letter-spacing: 2px; }
@@ -802,7 +800,6 @@ dialog[data-kind="level-result"] { width: min(700px, calc(100% - 32px)); }
   .tagline { margin-top: 12px; font-size: 9px; }
   .journey-summary { margin-top: 12px; padding-top: 10px; }
   .equipment-button { margin-top: 12px; }
-  .chapter-heading { display: none; }
   .chapter-navigation { gap: 24px; }
   .chapter-navigation button { min-height: 44px; }
   .level-map { padding-top: 10px; padding-bottom: 8px; min-height: 100px; }
@@ -830,7 +827,7 @@ dialog[data-kind="level-result"] { width: min(700px, calc(100% - 32px)); }
   .fullscreen-button { display: none; }
   .title-eyebrow { display: none; }
   .title-seal { display: none; }
-  .tagline { max-width: 11ch; line-height: 1.8; }
+  .tagline { display: none; }
   .journey-summary { gap: 6px; font-size: 9px; }
   .journey-summary > span:first-child { flex-basis: 100%; }
   .equipment-button { padding-right: 8px; gap: 4px; }
@@ -867,8 +864,7 @@ dialog[data-kind="level-result"] { width: min(700px, calc(100% - 32px)); }
 }
 /* 短屏把完整规则放进可用详情入口，目标、开局与导航保持同屏。 */
 .level-info { display: none; }
-@media (max-height: 420px) and (orientation: landscape) {
-  .menu { grid-template-rows: minmax(0, 1fr); }
+@media (max-height: 520px) and (orientation: landscape) {
   .title-group { align-self: center; }
   .title-eyebrow { display: none; }
   h1 { font-size: clamp(48px, 7vw, 62px); }
@@ -905,6 +901,37 @@ dialog[data-kind="level-result"] { width: min(700px, calc(100% - 32px)); }
   .level-launch .start-button { width: 116px; gap: 8px; }
   .level-launch .start-button > svg:first-child { display: none; }
   .level-launch .start-button span { font-size: 13px; letter-spacing: 1px; }
+}
+/* 小窗口和动态工具栏下继续为顶栏、底栏各留一排操作空间。 */
+@media (max-height: 570px) and (orientation: landscape) {
+  .chapter-heading { display: none; }
+}
+@media (max-height: 600px) and (orientation: landscape) {
+  .mode-content { padding-block: 4px; }
+  .input-hint { display: none; }
+}
+@media (max-height: 400px) and (orientation: landscape) {
+  .mode-fruit { width: 64px; height: 64px; }
+  .mode-description { margin: 6px 0; }
+}
+@media (max-height: 330px) and (orientation: landscape) {
+  .level-map { padding-block: 4px; min-height: 0; }
+  .level-node:nth-child(even) { margin-top: 0; }
+  .level-detail { padding-top: 4px; }
+  .level-launch .start-button { width: clamp(90px, 20vw, 116px); }
+}
+@media (max-height: 310px) and (orientation: landscape) {
+  h1 { font-size: 36px; }
+  .journey-summary { margin-top: 5px; padding-top: 4px; }
+  .equipment-button { margin-top: 5px; }
+  .mode-content small, .title-seal { display: none; }
+  .mode-fruit { width: 50px; height: 50px; }
+  .mode-content { padding: 0; }
+  .mode-description { margin: 4px 0; }
+  .level-node { min-height: 0; gap: 2px; }
+  .node-orbit { width: 36px; height: 36px; }
+  .node-number { width: 30px; height: 30px; }
+  .level-brief h3 { margin-block: 2px; }
 }
 .record-table caption { text-align: left; color: var(--ink); font-size: 12px; padding: 12px 0; }
 .record-table th small { display: block; margin-top: 5px; font-size: 10px; color: var(--muted); font-weight: 400; }
