@@ -395,7 +395,7 @@ export class GameEngine {
     for (const current of this.trails) {
       const previous = previousByPointer.get(current.pointer);
       previousByPointer.set(current.pointer, current);
-      if (!previous || Math.hypot(current.x - previous.x, current.y - previous.y) > this.width * 0.7) continue;
+      if (!previous) continue;
       drawBladeSegment(ctx, previous, current, blade, current.life / 0.16);
     }
     ctx.globalAlpha = 1;

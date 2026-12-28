@@ -200,6 +200,18 @@ describe('多指刀光', (): void => {
     probe.canvas.dispatchEvent(Object.assign(new Event('pointerup'), { pointerId: 1, clientX: 100, clientY: 200 }));
     expect(engine.session.phase).toBe('playing');
   });
+  it('横跨画布的快速长刀保留刀光，下一刀不连接上一次抬手', (): void => {
+    const draw = vi.spyOn(blades, 'drawBladeSegment');
+    try {
+      engine.start('zen'); probe.fruits = [fruit(1, 400)];
+      for (const [type, clientX] of [['pointerdown', 30], ['pointermove', 770], ['pointerup', 770], ['pointerdown', 40]] as const) {
+        probe.canvas.dispatchEvent(Object.assign(new Event(type), { pointerId: 1, pointerType: 'touch', clientX, clientY: 200 }));
+        probe.render();
+      }
+      expect(engine.session.score).toBe(10);
+      expect(draw.mock.calls.map(([, from, to]): number[] => [from.x, to.x])).toEqual([[30, 770], [30, 770]]);
+    } finally { draw.mockRestore(); }
+  });
   it('双指交错移动时分别绘制各自的连续轨迹', (): void => {
     const draw = vi.spyOn(blades, 'drawBladeSegment');
     try {
