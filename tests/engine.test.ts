@@ -24,6 +24,7 @@ interface EngineProbe {
   spawn: () => void;
   waveIndex: number;
   particles: unknown[];
+  labels: (Point & { text: string })[];
   canvas: HTMLCanvasElement;
   render: () => void;
 }
@@ -49,7 +50,7 @@ beforeEach((): void => {
   const draw = (): void => {};
   const canvas = Object.assign(new EventTarget(), {
     setPointerCapture: vi.fn(),
-    getContext: (): object => new Proxy({}, { get: (): (() => void) => draw }),
+    getContext: (): object => new Proxy({}, { get: (_, key): unknown => key === 'measureText' ? () => ({ width: 144 }) : draw }),
     getBoundingClientRect: (): object => ({ width: 800, height: 600, left: 0, top: 0 }),
   });
   vi.stubGlobal('document', Object.assign(new EventTarget(), { hidden: false, createElement: (): object => canvas }));
@@ -199,6 +200,13 @@ describe('多指刀光', (): void => {
     probe.strokes.set(1, { point: { x: 100, y: 200 }, count: 0, lastHit: 0 });
     probe.canvas.dispatchEvent(Object.assign(new Event('pointerup'), { pointerId: 1, clientX: 100, clientY: 200 }));
     expect(engine.session.phase).toBe('playing');
+  });
+  it.each([-50, 850])('在画布外 x=%i 收刀时仍完整展示连斩奖励', (x: number): void => {
+    engine.start('zen'); pendingCombo();
+    probe.strokes.get(1)!.point = { x, y: 640 }; probe.endStroke(1);
+    const label = probe.labels.find(item => item.text.includes('连斩'))!;
+    expect(label.x - 72).toBeGreaterThan(0); expect(label.x + 72).toBeLessThan(800);
+    expect(label.y).toBeLessThan(600);
   });
   it('横跨画布的快速长刀保留刀光，下一刀不连接上一次抬手', (): void => {
     const draw = vi.spyOn(blades, 'drawBladeSegment');

@@ -11,6 +11,7 @@ interface Fruit extends Point { id: number; kind: FruitKind; vx: number; vy: num
 interface Particle extends Point { vx: number; vy: number; life: number; maxLife: number; radius: number; color: string }
 interface Half extends Fruit { side: number; life: number }
 interface Trail extends Point { life: number; pointer: number }
+const comboFont = '600 26px "PingFang SC", sans-serif';
 interface Label extends Point { text: string; life: number; color: string }
 interface Stroke { point: Point; count: number; lastHit: number }
 interface WaveCue { delay: number; index: number; formation: Formation; count: number; bomb: boolean; power?: PowerUp }
@@ -173,7 +174,13 @@ export class GameEngine {
   private awardCombo(stroke: Stroke): void {
     const bonus = this.session.combo(stroke.count);
     if (bonus) {
-      this.labels.push({ ...stroke.point, text: `${stroke.count} 连斩  +${bonus}`, life: 1, color: '#e4ef9a' }); this.audio.combo();
+      // 指针捕获允许在画布外收刀。按实际字宽收回奖励，并避开刀光。
+      const text = `${stroke.count} 连斩  +${bonus}`;
+      this.ctx.font = comboFont;
+      const inset = this.ctx.measureText(text).width / 2 + 12;
+      const x = Math.max(inset, Math.min(this.width - inset, stroke.point.x));
+      const y = Math.min(this.height - 68, stroke.point.y - 52);
+      this.labels.push({ x, y, text, life: 1, color: '#e4ef9a' }); this.audio.combo();
       this.comboPulse = 0.22;
     }
     stroke.count = 0;
@@ -387,7 +394,7 @@ export class GameEngine {
     }
     for (const label of this.labels) {
       ctx.globalAlpha = Math.min(1, label.life * 3); ctx.fillStyle = label.color;
-      ctx.font = `600 ${label.text.includes('连斩') ? 26 : 20}px "PingFang SC", sans-serif`; ctx.textAlign = 'center'; ctx.fillText(label.text, label.x, Math.max(110, label.y));
+      ctx.font = label.text.includes('连斩') ? comboFont : '600 20px "PingFang SC", sans-serif'; ctx.textAlign = 'center'; ctx.fillText(label.text, label.x, Math.max(110, label.y));
     }
     ctx.globalAlpha = 1; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     const blade = BLADES.find((item): boolean => item.id === this.settings.blade) ?? BLADES[0];
