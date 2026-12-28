@@ -129,6 +129,9 @@ progress::-moz-progress-bar { background: var(--accent); }
 .time-progress.time-warning::-moz-progress-bar { background: #ff9f7b; }
 .power-status { position: absolute; bottom: max(44px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); display: flex; gap: 10px; white-space: nowrap; }
 .power-chip { display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: #102a24ea; border-radius: 8px; font-size: 12px; }
+/* 为关卡底部的抛果预告留出独立空间，快捷键提示跟随暂停按钮。 */
+.is-journey .pause-hint { width: auto; bottom: auto; top: calc(max(20px, env(safe-area-inset-top)) + 52px); right: max(36px, env(safe-area-inset-right)); }
+.is-journey .power-status { bottom: max(58px, env(safe-area-inset-bottom)); }
 .power-chip b { font-size: 18px; }
 .power-chip strong { font-variant-numeric: tabular-nums; font-weight: 500; }
 .resume-countdown { position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 12px; background: #102622b8; pointer-events: none; }
@@ -575,6 +578,8 @@ dialog[data-kind="result"] #return { grid-area: return; margin: 0; min-height: 4
   .mode-features > span + span { padding-left: 8px; }
   .mode-features b { font-size: 11px; }
   .power-status { bottom: max(14px, env(safe-area-inset-bottom)); gap: 6px; }
+  .hud .pause-hint { width: auto; bottom: auto; top: calc(max(10px, env(safe-area-inset-top)) + 48px); right: max(22px, env(safe-area-inset-right)); }
+  .is-journey .power-chip { padding: 2px 8px; }
   .power-chip { padding: 7px 10px; gap: 7px; font-size: 11px; }
   .bottom-actions { gap: 6px; }
   #achievement-count { display: none; }
