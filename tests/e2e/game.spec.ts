@@ -713,6 +713,7 @@ for (const complete of [false, true]) {
     });
     await expect(page.locator('#journey-progress')).toHaveText(complete ? '12 / 12' : '2 / 12');
     await expect(page.locator('#dialog-title')).toHaveText(complete ? '十二关，出师。' : '这一程，过关。');
+    await expect(page.locator('.objective-result')).toContainText('触雷次数');
     await expect(page.locator('.result-unlocks')).toContainText(complete ? '全部关卡已通过' : '每一次出刀');
   });
 }
@@ -766,10 +767,12 @@ test('关卡通关保存星级、开放下一关并与自由模式战绩独立',
   await page.evaluate(async (): Promise<void> => {
     const { game } = await import(document.querySelector<HTMLScriptElement>('script[src*="/src/main.ts"]')!.src);
     for (let index = 0; index < 12; index++) game.session.slice();
-    game.session.combo(3); game.session.tick(24);
+    game.session.miss(); game.session.combo(3); game.session.tick(24);
   });
   await expect(page.locator('#dialog')).toContainText('这一程，过关。');
   await expect(page.getByLabel('本局 1 星')).toBeVisible();
+  await expect(page.locator('.objective-result')).toContainText('漏掉水果');
+  await expect(page.locator('.objective-result strong').last()).toHaveText('1 枚');
   await expect(page.locator('.result-unlocks')).toContainText('霜月');
   await page.getByRole('button', { name: '下一关', exact: true }).click();
   await expect(page.locator('#ready-name')).toHaveText('连成一线');

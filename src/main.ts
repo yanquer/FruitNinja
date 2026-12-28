@@ -238,8 +238,8 @@ function levelFeedback(level: Level, result: GameResult): string {
   if ((result.bombHits ?? 0) >= 3) return '先看底部炸弹预警，用短刀处理附近水果，留出收刀空间。';
   if (result.sliced < level.fruit) return `还差 ${level.fruit - result.sliced} 枚水果。试着在果阵最高处横向划过。`;
   if (result.combo < level.combo) return `最高 ${result.combo} 连斩，目标 ${level.combo} 连斩。等水果聚拢后，一刀连过整排。`;
-  if (result.stars === 3) return '目标、分数与避弹都已达成。这一刀，干净漂亮。';
-  return `本关已通过。${result.score < level.stars[0] ? `达到 ${level.stars[0]} 分可得二星。` : `达到 ${level.stars[1]} 分且全程避弹可得三星。`}`;
+  if (result.stars === 3) return level.bombs ? '目标、分数与避弹都已达成。这一刀，干净漂亮。' : '目标达成，分数也够三星。这一刀，干净漂亮。';
+  return `本关已通过。${result.score < level.stars[0] ? `达到 ${level.stars[0]} 分可得二星。` : `达到 ${level.stars[1]} 分${level.bombs ? '且全程避弹' : ''}可得三星。`}`;
 }
 
 /** 结算展示本局星级与保存状态，通关后可直接进入下一关。 */
@@ -268,7 +268,7 @@ function showLevelResult(result: GameResult, unlocked: Achievement[], newBlades:
         <div class="objective-result">
           <span>切开水果</span><strong>${result.sliced} / ${level.fruit}</strong>
           <span>最高连斩</span><strong>${result.combo}${level.combo ? ` / ${level.combo}` : ''}</strong>
-          <span>触雷次数</span><strong>${result.bombHits} / 3</strong>
+          ${level.bombs ? `<span>触雷次数</span><strong>${result.bombHits} / 3</strong>` : `<span>漏掉水果</span><strong>${result.misses} 枚</strong>`}
         </div>
       </div>
     </div>
