@@ -206,7 +206,7 @@ function updateLevelHud(session: Session): void {
   app.classList.toggle('is-journey', Boolean(level));
   if (!level) return;
   element('#level-hud-name').textContent = `${CHAPTERS[level.chapter].short} · ${level.name}`;
-  const objectives = `<span class="${session.sliced >= level.fruit ? 'goal-met' : ''}">水果 <b>${Math.min(session.sliced, level.fruit)} / ${level.fruit}</b>${session.sliced >= level.fruit ? icon('check') : ''}</span>${level.combo ? `<span class="${session.bestCombo >= level.combo ? 'goal-met' : ''}">连斩 <b>${Math.min(session.bestCombo, level.combo)} / ${level.combo}</b>${session.bestCombo >= level.combo ? icon('check') : ''}</span>` : ''}<span class="bomb-counter">触雷 <b>${session.bombHits} / 3</b></span>`;
+  const objectives = `<span class="${session.sliced >= level.fruit ? 'goal-met' : ''}">水果 <b>${Math.min(session.sliced, level.fruit)} / ${level.fruit}</b>${session.sliced >= level.fruit ? icon('check') : ''}</span>${level.combo ? `<span class="${session.bestCombo >= level.combo ? 'goal-met' : ''}">连斩 <b>${Math.min(session.bestCombo, level.combo)} / ${level.combo}</b>${session.bestCombo >= level.combo ? icon('check') : ''}</span>` : ''}${level.bombs ? `<span class="bomb-counter">触雷 <b>${session.bombHits} / 3</b></span>` : ''}`;
   if (element('#level-objectives').innerHTML !== objectives) element('#level-objectives').innerHTML = objectives;
   element('#wave-status').textContent = game.waveStatus;
 }

@@ -777,10 +777,6 @@ dialog[data-kind="level-result"] { width: min(700px, calc(100% - 32px)); }
   .level-launch .start-button { height: 44px; width: 188px; gap: 14px; }
   .level-launch .start-button span { font-size: 15px; }
   .level-launch > span { font-size: 9px; }
-  .level-hud { top: 78px; }
-  #level-hud-name { font-size: 10px; margin-bottom: 6px; }
-  #level-objectives { gap: 14px; font-size: 10px; }
-  #wave-status { margin-top: 6px; font-size: 9px; }
   .level-ready h2 { font-size: 40px; margin-top: 10px; }
   .level-ready > strong { font-size: 60px; margin-top: 10px; }
   .level-result-body { gap: 24px; margin: 6px 0 12px; }
@@ -844,7 +840,22 @@ dialog[data-kind="level-result"] { width: min(700px, calc(100% - 32px)); }
   .level-node strong { font-size: 9px; }
   #records .record-value { display: none; }
   .bottom-actions { gap: 2px; }
-  .level-hud { top: 76px; width: max-content; }
+}
+/* 短屏将关名、计时和波次排在同一行，把弧顶留给果阵。 */
+@media (max-height: 760px) and (orientation: landscape) {
+  .is-journey #round-mode { display: none; }
+  .is-journey .round-center, .level-hud { top: max(10px, env(safe-area-inset-top)); }
+  .is-journey #round-limit { margin-top: 0; font-size: 22px; line-height: 28px; }
+  .level-hud { display: grid; grid-template-columns: 1fr 80px 1fr; width: max-content; align-items: center; grid-template-rows: 28px auto; row-gap: 6px; }
+  #level-hud-name, #wave-status { margin: 0; font-size: 11px; letter-spacing: 0; white-space: nowrap; }
+  #level-hud-name { text-align: right; }
+  #wave-status { grid-column: 3; grid-row: 1; text-align: left; }
+  #level-objectives { grid-column: 1 / -1; gap: 14px; }
+}
+@media (max-width: 540px) and (orientation: landscape) {
+  .level-hud { grid-template-columns: 1fr 64px 1fr; }
+  #level-objectives { gap: 8px; font-size: 10px; }
+  #level-objectives > span { gap: 3px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .level-node[aria-pressed="true"] .node-orbit { transform: none; }

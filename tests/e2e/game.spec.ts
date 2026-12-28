@@ -728,6 +728,11 @@ test('关卡使用真实指针切果，局内目标更新且暂停冻结波次',
   await expect(page.locator('#level-ready')).toBeVisible();
   await page.clock.fastForward(3000);
   await expect(page.locator('#level-ready')).toBeHidden(); await expect(page.locator('#level-hud-name')).toHaveText('竹庭 · 第一刀');
+  await expect(page.locator('#level-objectives')).not.toContainText('触雷');
+  if (isMobile && page.viewportSize()!.height <= 420) {
+    const hud = await page.locator('#level-hud').boundingBox();
+    expect(hud!.y + hud!.height).toBeLessThan(page.viewportSize()!.height * 0.23);
+  }
   const fruit = await flyingFruit(page);
   if (isMobile) await page.touchscreen.tap(fruit.x, fruit.y);
   else { await page.mouse.move(fruit.x - 45, fruit.y); await page.mouse.down(); await page.mouse.move(fruit.x + 45, fruit.y, { steps: 3 }); await page.mouse.up(); }
