@@ -24,6 +24,7 @@ interface EngineProbe {
   spawn: () => void;
   waveIndex: number;
   particles: unknown[];
+  trails: Point[];
   labels: (Point & { text: string })[];
   canvas: HTMLCanvasElement;
   render: () => void;
@@ -200,6 +201,19 @@ describe('多指刀光', (): void => {
     probe.strokes.set(1, { point: { x: 100, y: 200 }, count: 0, lastHit: 0 });
     probe.canvas.dispatchEvent(Object.assign(new Event('pointerup'), { pointerId: 1, clientX: 100, clientY: 200 }));
     expect(engine.session.phase).toBe('playing');
+  });
+  it('密集切果后抬手结算和第二指按下均遵守反馈上限', (): void => {
+    engine.start('zen');
+    probe.fruits = Array.from({ length: 18 }, (_, i) => fruit(i, 50 + i * 40));
+    for (let i = 0; i < 100; i++) {
+      probe.canvas.dispatchEvent(Object.assign(new Event(i ? 'pointermove' : 'pointerdown'), {
+        pointerId: 1, pointerType: 'touch', clientX: i * 8, clientY: 200,
+      }));
+    }
+    probe.endStroke(1);
+    probe.canvas.dispatchEvent(Object.assign(new Event('pointerdown'), { pointerId: 2, pointerType: 'touch', clientX: 25, clientY: 20 }));
+    expect(probe.trails).toHaveLength(100); expect(probe.labels).toHaveLength(18);
+    expect(probe.labels.at(-1)?.text).toContain('18 连斩'); expect(engine.session.score).toBe(270);
   });
   it.each([-50, 850])('在画布外 x=%i 收刀时仍完整展示连斩奖励', (x: number): void => {
     engine.start('zen'); pendingCombo();

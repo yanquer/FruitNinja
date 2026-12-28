@@ -126,13 +126,23 @@ export class GameEngine {
   private point(event: PointerEvent): Point {
     const rect = this.canvas.getBoundingClientRect(); return { x: event.clientX - rect.left, y: event.clientY - rect.top };
   }
+  /** 按下和移动共用刀光预算，多指交错时也只保留最近的轨迹点。 */
+  private addTrail(point: Point, pointer: number): void {
+    this.trails.push({ ...point, life: 0.16, pointer });
+    if (this.trails.length > 100) this.trails.shift();
+  }
+  /** 在入口限制浮字总数，覆盖收刀结算与漏果等碰撞之外的反馈。 */
+  private addLabel(label: Label): void {
+    this.labels.push(label);
+    if (this.labels.length > 18) this.labels.shift();
+  }
   /** 按下时建立每根手指独立的刀势，只响应鼠标左键。 */
   private pointerDown(event: PointerEvent): void {
     if (this.session.phase !== 'playing' || (event.pointerType === 'mouse' && event.button !== 0)) return;
     event.preventDefault(); this.audio.unlock(); this.canvas.setPointerCapture(event.pointerId);
     const point = this.point(event); this.strokes.set(event.pointerId, { point, count: 0, lastHit: this.clock });
     this.trails = this.trails.filter((trail: Trail): boolean => trail.pointer !== event.pointerId);
-    this.trails.push({ ...point, life: 0.16, pointer: event.pointerId });
+    this.addTrail(point, event.pointerId);
     this.cut(point, point, event.pointerId);
   }
   /** 移动时检测整段轨迹并保留有界刀光历史。 */
@@ -157,8 +167,7 @@ export class GameEngine {
     const point = this.point(event);
     if (point.x === stroke.point.x && point.y === stroke.point.y) return;
     this.cut(stroke.point, point, event.pointerId);
-    this.trails.push({ ...point, life: 0.16, pointer: event.pointerId });
-    if (this.trails.length > 100) this.trails.splice(0, this.trails.length - 100);
+    this.addTrail(point, event.pointerId);
     stroke.point = point;
   }
   /** 抬手或取消时结算一次连斩并释放刀势。 */
@@ -180,7 +189,7 @@ export class GameEngine {
       const inset = this.ctx.measureText(text).width / 2 + 12;
       const x = Math.max(inset, Math.min(this.width - inset, stroke.point.x));
       const y = Math.min(this.height - 68, stroke.point.y - 52);
-      this.labels.push({ x, y, text, life: 1, color: '#e4ef9a' }); this.audio.combo();
+      this.addLabel({ x, y, text, life: 1, color: '#e4ef9a' }); this.audio.combo();
       this.comboPulse = 0.22;
     }
     stroke.count = 0;
@@ -199,7 +208,7 @@ export class GameEngine {
         if (this.session.mode === 'classic' || (this.session.level && this.session.bombHits === 2)) this.settleStrokes();
         else this.awardCombo(stroke);
         this.session.bomb(); this.audio.bomb(); this.flash = 0.28;
-        this.labels.push({ x: fruit.x, y: fruit.y, text: this.session.level ? `触雷 ${this.session.bombHits}/3  −10` : this.session.mode === 'arcade' ? '炸弹！−10' : '小心炸弹！', life: 1, color: '#ffb79c' });
+        this.addLabel({ x: fruit.x, y: fruit.y, text: this.session.level ? `触雷 ${this.session.bombHits}/3  −10` : this.session.mode === 'arcade' ? '炸弹！−10' : '小心炸弹！', life: 1, color: '#ffb79c' });
         this.burst(fruit); this.vibrate(80);
         if (this.session.phase === 'over') break;
       } else {
@@ -209,17 +218,16 @@ export class GameEngine {
             for (const active of this.strokes.values()) this.awardCombo(active);
           }
           this.session.activate(fruit.power);
-          this.labels.push({ x: fruit.x, y: fruit.y - 65, text: `${POWER_UPS[fruit.power].name}开启！`, life: 1.4, color: POWER_UPS[fruit.power].color });
+          this.addLabel({ x: fruit.x, y: fruit.y - 65, text: `${POWER_UPS[fruit.power].name}开启！`, life: 1.4, color: POWER_UPS[fruit.power].color });
           this.audio.combo();
         }
         this.session.slice(); stroke.count++; stroke.lastHit = this.clock; this.audio.slice(stroke.count); this.vibrate(8);
         this.burst(fruit);
         for (const side of [-1, 1]) this.halves.push({ ...fruit, side, vx: fruit.vx + side * 110, vy: fruit.vy - 45, spin: side * 1.7, life: 1.1 });
-        this.labels.push({ x: fruit.x, y: fruit.y - fruit.radius, text: `+${10 * this.session.multiplier}`, life: 0.65, color: '#fff3cb' });
+        this.addLabel({ x: fruit.x, y: fruit.y - fruit.radius, text: `+${10 * this.session.multiplier}`, life: 0.65, color: '#fff3cb' });
       }
     }
     if (this.halves.length > 40) this.halves.splice(0, this.halves.length - 40);
-    if (this.labels.length > 18) this.labels.splice(0, this.labels.length - 18);
   }
 
   /** 在支持的平台上提供可关闭的轻触反馈。 */
@@ -322,7 +330,7 @@ export class GameEngine {
         if (fruit.kind !== 'bomb') {
           if (!this.session.level && this.session.mode === 'classic' && this.session.misses === 2) this.settleStrokes();
           this.session.miss();
-          if (this.session.mode === 'classic' && !this.session.level) this.labels.push({ x: Math.max(50, Math.min(this.width - 50, fruit.x)), y: this.height - 65, text: '漏果', life: 0.8, color: '#ffad98' });
+          if (this.session.mode === 'classic' && !this.session.level) this.addLabel({ x: Math.max(50, Math.min(this.width - 50, fruit.x)), y: this.height - 65, text: '漏果', life: 0.8, color: '#ffad98' });
         }
       }
     }
