@@ -340,6 +340,23 @@ test('计时结束显示结算并且只保存一次战绩', async ({ page }): Pr
   await page.getByRole('button', { name: /我的战绩/ }).click(); await expect(page.getByRole('row').filter({ hasText: '街机模式' }).locator('td').last()).toHaveText('1');
 });
 
+test('安装请求仅使用一次，失败后回到手动说明', async ({ page }): Promise<void> => {
+  const errors = await openGame(page);
+  const attempts = await page.evaluate(async (): Promise<number> => {
+    let calls = 0;
+    window.dispatchEvent(Object.assign(new Event('beforeinstallprompt'), {
+      prompt: async (): Promise<void> => { calls++; throw new Error('Install refused'); },
+    }));
+    const install = document.querySelector<HTMLButtonElement>('#install')!;
+    install.click(); install.click(); await Promise.resolve(); return calls;
+  });
+  expect(attempts).toBe(1);
+  await expect(page.locator('#dialog')).toContainText('添加到主屏幕');
+  await page.locator('[data-close]').click(); await page.locator('#install').click();
+  await expect(page.locator('#dialog')).toContainText('添加到主屏幕');
+  expect(errors).toEqual([]);
+});
+
 test('玩法、安装说明与窄屏横屏保留操作入口', async ({ page }): Promise<void> => {
   await openGame(page); await page.getByRole('button', { name: '玩法', exact: true }).click();
   await expect(page.getByRole('dialog')).toContainText('经典：漏果三次或碰炸弹结束');

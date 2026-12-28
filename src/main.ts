@@ -33,6 +33,7 @@ let requestedArt: ArtStyle = 'basic';
 let artRequest = 0;
 let artStatus = '切换后立即生效，不影响玩法与战绩。';
 let installPrompt: InstallPrompt | null = null;
+let installing = false;
 interface InstallPrompt extends Event { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> }
 const portrait = matchMedia('(orientation: portrait)');
 const app = document.querySelector<HTMLDivElement>('#app')!;
@@ -613,8 +614,15 @@ function showHelp(): void {
 
 /** 优先调用浏览器安装提示，否则给出平台对应操作说明。 */
 async function installGame(): Promise<void> {
+  if (installing) return;
   if (installPrompt) {
-    await installPrompt.prompt(); await installPrompt.userChoice; installPrompt = null; return;
+    const prompt = installPrompt; const request = ++viewRevision;
+    installPrompt = null; installing = true;
+    try { await prompt.prompt(); await prompt.userChoice; return; }
+    catch (error) {
+      console.warn('[install] Browser install prompt failed.', error);
+      if (request !== viewRevision) return;
+    } finally { installing = false; }
   }
   openDialog('install', `${dialogHeader('把道场，装进口袋')}<p class="dialog-description">安装后可从桌面或主屏幕直接打开。</p><div class="install-instructions"><p><strong>iPhone / iPad</strong><span>在 Safari 打开游戏，点“分享” → “添加到主屏幕”。</span></p><p><strong>Android / Windows / Mac</strong><span>使用 Chrome 或 Edge，打开浏览器菜单，选择“安装”或“将网页安装为应用”。Mac Safari 可选择“文件” → “添加到程序坞”。</span></p></div><p class="storage-note">首次加载完成并提示“离线就绪”后可断网游玩。安装需要 HTTPS 或本机 localhost 环境。</p>`);
 }
