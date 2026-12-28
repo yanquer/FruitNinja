@@ -59,7 +59,8 @@ export class GameEngine {
     const options = { signal: this.abort.signal };
     canvas.addEventListener('pointerdown', (event: PointerEvent): void => this.pointerDown(event), options);
     canvas.addEventListener('pointermove', (event: PointerEvent): void => this.pointerMove(event), options);
-    for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+    canvas.addEventListener('pointerup', (event: PointerEvent): void => this.pointerUp(event), options);
+    for (const name of ['pointercancel', 'lostpointercapture']) {
       canvas.addEventListener(name, (event: Event): void => this.endStroke((event as PointerEvent).pointerId), options);
     }
     document.addEventListener('visibilitychange', (): void => {
@@ -136,12 +137,23 @@ export class GameEngine {
     // 组合按键时，左键按下和松开可能仅触发 pointermove。
     if (event.pointerType === 'mouse' && event.button === 0 && (event.buttons & ~1)) {
       if (event.buttons & 1) this.pointerDown(event);
-      else this.endStroke(event.pointerId);
+      else this.pointerUp(event);
       return;
     }
+    this.extendStroke(event);
+  }
+  /** 正常抬手可能携带最后一段位移，取消和丢失捕获时不使用事件坐标。 */
+  private pointerUp(event: PointerEvent): void {
+    this.extendStroke(event);
+    this.endStroke(event.pointerId);
+  }
+  /** 只处理有位移的刀段，避免原地收刀切到刚飞入的水果或炸弹。 */
+  private extendStroke(event: PointerEvent): void {
     const stroke = this.strokes.get(event.pointerId);
     if (!stroke || this.session.phase !== 'playing') return;
-    const point = this.point(event); this.cut(stroke.point, point, event.pointerId);
+    const point = this.point(event);
+    if (point.x === stroke.point.x && point.y === stroke.point.y) return;
+    this.cut(stroke.point, point, event.pointerId);
     this.trails.push({ ...point, life: 0.16, pointer: event.pointerId });
     if (this.trails.length > 100) this.trails.splice(0, this.trails.length - 100);
     stroke.point = point;

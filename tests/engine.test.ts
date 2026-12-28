@@ -166,6 +166,20 @@ describe('连斩跨状态结算', (): void => {
 });
 
 describe('多指刀光', (): void => {
+  it.each(['pointerup', 'pointercancel', 'lostpointercapture'])('%s 仅正常抬手采纳末段坐标', (type: string): void => {
+    engine.start('zen'); probe.fruits = [fruit(1, 100), fruit(2, 160), fruit(3, 220)];
+    for (const [name, clientX] of [['pointerdown', 50], ['pointermove', 160], [type, 260], ['lostpointercapture', 0]] as const) {
+      probe.canvas.dispatchEvent(Object.assign(new Event(name), { pointerId: 1, pointerType: 'touch', clientX, clientY: 200 }));
+    }
+    expect(engine.session.score).toBe(type === 'pointerup' ? 45 : 20);
+    expect(probe.strokes.size).toBe(0);
+  });
+  it('原地抬手不切中新飞到指下的炸弹', (): void => {
+    engine.start('classic'); probe.fruits = [fruit(1, 100, 'bomb')];
+    probe.strokes.set(1, { point: { x: 100, y: 200 }, count: 0, lastHit: 0 });
+    probe.canvas.dispatchEvent(Object.assign(new Event('pointerup'), { pointerId: 1, clientX: 100, clientY: 200 }));
+    expect(engine.session.phase).toBe('playing');
+  });
   it('双指交错移动时分别绘制各自的连续轨迹', (): void => {
     const draw = vi.spyOn(blades, 'drawBladeSegment');
     try {
