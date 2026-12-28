@@ -35,6 +35,16 @@ describe('数据库故障收口', (): void => {
     expect(await updateSave(save, (): void => {}, storage)).toBe(true);
     expect(readSave(storage).records.arcade.rounds).toBe(1);
   });
+  it.each(['{broken', '{"version":2,"totalFruit":120}'])('无法解析的原档 %s 不被覆盖，恢复后只合并一次', async (source: string): Promise<void> => {
+    vi.spyOn(console, 'warn').mockImplementation((): void => {});
+    let raw = source; const save = defaultSave();
+    const storage = { getItem: (): string => raw, setItem: (_key: string, value: string): void => { raw = value; } };
+    expect(await updateSave(save, latest => { latest.totalFruit += 2; }, storage)).toBe(false);
+    expect(raw).toBe(source); expect(save.totalFruit).toBe(2);
+    raw = JSON.stringify({ ...defaultSave(), totalFruit: 56 });
+    for (let i = 0; i < 2; i++) expect(await updateSave(save, (): void => {}, storage)).toBe(true);
+    expect(readSave(storage).totalFruit).toBe(58);
+  });
   it('事务创建异常返回失败并关闭连接，后续保存仍能恢复', async (): Promise<void> => {
     vi.spyOn(console, 'warn').mockImplementation((): void => {});
     const close = vi.fn();
@@ -65,7 +75,7 @@ describe('数据库故障收口', (): void => {
   });
   it('事务超时先等待回滚，再允许队列重试，避免重复结算', async (): Promise<void> => {
     vi.useFakeTimers(); vi.spyOn(console, 'warn').mockImplementation((): void => {});
-    const read = { result: null, onsuccess: null as (() => void) | null };
+    const read = { result: undefined, onsuccess: null as (() => void) | null };
     const active = { abort: vi.fn(), objectStore: (): object => ({ get: (): object => read, put: vi.fn() }), onabort: null as (() => void) | null };
     const request = { result: { close: vi.fn(), transaction: (): object => active }, onsuccess: null as (() => void) | null };
     vi.stubGlobal('indexedDB', { open: (): object => request });

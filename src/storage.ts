@@ -27,32 +27,40 @@ function safeNumber(value: unknown): number {
 
 /** 读取并逐字段验证存档，不信任浏览器存储中的任意对象。 */
 export function readSave(storage?: Pick<Storage, 'getItem'>, memory?: SaveData): SaveData {
-  const fallback = defaultSave();
   try {
-    const raw: unknown = JSON.parse((storage ?? localStorage).getItem(KEY) ?? 'null');
-    if (!raw || typeof raw !== 'object' || !('version' in raw) || raw.version !== 1) return memory ?? fallback;
-    const data = raw as Partial<SaveData>;
-    for (const key of ['sound', 'particles', 'vibration'] as const) {
-      if (typeof data.settings?.[key] === 'boolean') fallback.settings[key] = data.settings[key];
-    }
-    if (data.settings?.art === 'advanced') fallback.settings.art = 'advanced';
-    for (const mode of ['classic', 'arcade', 'zen'] as const) {
-      const record = data.records?.[mode];
-      if (record) fallback.records[mode] = { score: safeNumber(record.score), combo: safeNumber(record.combo), rounds: safeNumber(record.rounds) };
-    }
-    fallback.totalFruit = safeNumber(data.totalFruit);
-    for (const level of LEVELS) {
-      const record = data.journey?.[level.id];
-      if (record && typeof record === 'object') fallback.journey[level.id] = {
-        stars: Math.min(3, safeNumber(record.stars)), score: safeNumber(record.score), combo: safeNumber(record.combo), attempts: safeNumber(record.attempts),
-      };
-    }
-    fallback.settings.blade = availableBlade(data.settings?.blade, fallback);
-    return fallback;
+    const text = (storage ?? localStorage).getItem(KEY);
+    return text === null ? memory ?? defaultSave() : decodeSave(text);
   } catch (error) {
     console.warn('[storage] Unable to read local save; using defaults.', error);
-    return memory ?? fallback;
+    return memory ?? defaultSave();
   }
+}
+
+/** 读取失败可在内存降级，但写事务必须保留无法识别的原档。 */
+function decodeSave(text: string): SaveData {
+  const raw: unknown = JSON.parse(text);
+  if (!raw || typeof raw !== 'object' || !('version' in raw) || raw.version !== 1) {
+    throw new Error('Unsupported save format or version');
+  }
+  const fallback = defaultSave();
+  const data = raw as Partial<SaveData>;
+  for (const key of ['sound', 'particles', 'vibration'] as const) {
+    if (typeof data.settings?.[key] === 'boolean') fallback.settings[key] = data.settings[key];
+  }
+  if (data.settings?.art === 'advanced') fallback.settings.art = 'advanced';
+  for (const mode of ['classic', 'arcade', 'zen'] as const) {
+    const record = data.records?.[mode];
+    if (record) fallback.records[mode] = { score: safeNumber(record.score), combo: safeNumber(record.combo), rounds: safeNumber(record.rounds) };
+  }
+  fallback.totalFruit = safeNumber(data.totalFruit);
+  for (const level of LEVELS) {
+    const record = data.journey?.[level.id];
+    if (record && typeof record === 'object') fallback.journey[level.id] = {
+      stars: Math.min(3, safeNumber(record.stars)), score: safeNumber(record.score), combo: safeNumber(record.combo), attempts: safeNumber(record.attempts),
+    };
+  }
+  fallback.settings.blade = availableBlade(data.settings?.blade, fallback);
+  return fallback;
 }
 
 /** 保存成绩与设置；失败时告知界面，而不是中断游戏。 */
@@ -94,16 +102,17 @@ interface MigrationSave { save: SaveData; legacySettings?: (keyof Settings)[] }
 
 /** 读取当前成绩；旧档访问恢复时，合并独立保存的新成绩与显式修改过的偏好。 */
 function readTransactionSave(raw: string | null, base: SaveData, legacySettings?: (keyof Settings)[]): MigrationSave {
-  const current = readSave({ getItem: (): string | null => raw }, base);
+  const current = raw === null ? base : decodeSave(raw);
   if (raw !== null && !legacySettings) return { save: current };
-  let legacyText: string | null;
-  try { legacyText = localStorage.getItem(KEY); }
-  catch (error) {
+  let legacy: SaveData;
+  try {
+    const legacyText = localStorage.getItem(KEY);
+    if (legacyText === null) return { save: current };
+    legacy = decodeSave(legacyText);
+  } catch (error) {
     console.warn('[storage] Legacy save read failed; deferring migration.', error);
     return { save: raw === null ? defaultSave() : current, legacySettings: legacySettings ?? [] };
   }
-  if (legacyText === null) return { save: current };
-  const legacy = readSave({ getItem: (): string | null => legacyText });
   if (legacySettings) {
     const defaults = defaultSave();
     const edited = new Set<keyof Settings>(legacySettings);
@@ -154,7 +163,8 @@ function transactSave(change: (raw: string | null, legacySettings?: (keyof Setti
         read.onsuccess = (): void => {
           try {
             const legacySettings = Array.isArray(marker.result) ? settingKeys.filter((key): boolean => marker.result.includes(key)) : undefined;
-            const updated = change(typeof read.result === 'string' ? read.result : null, legacySettings);
+            if (read.result !== undefined && typeof read.result !== 'string') throw new Error('Unexpected IndexedDB save type');
+            const updated = change(read.result ?? null, legacySettings);
             latest = updated.save; records.put(JSON.stringify(latest), KEY);
             if (updated.legacySettings) records.put(updated.legacySettings, MIGRATION_KEY);
             else if (legacySettings) records.delete(MIGRATION_KEY);
@@ -188,8 +198,10 @@ export function updateSave(current: SaveData, change: (latest: SaveData) => void
       return intended;
     };
     try {
-      if (storage) saved = writeSave(prepare(readSave(storage, base)), storage);
-      else {
+      if (storage) {
+        const text = storage.getItem(KEY);
+        saved = writeSave(prepare(text === null ? base : decodeSave(text)), storage);
+      } else {
         let needsMigration = false;
         await transactSave((raw, legacySettings): MigrationSave => {
           const stored = readTransactionSave(raw, base, legacySettings);
