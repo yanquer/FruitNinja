@@ -126,6 +126,16 @@ describe('引擎真实时间', (): void => {
     expect(engine.session.phase).toBe('over');
     expect(callbacks.end).toHaveBeenCalledTimes(1);
   });
+  it('静止暂停画面不重复绘制，缩放、恢复与返回菜单后刷新', (): void => {
+    const render = vi.spyOn(probe, 'render');
+    engine.start('zen'); engine.pause(); probe.frame(100); probe.frame(116);
+    expect(render).toHaveBeenCalledTimes(1);
+    probe.resize(); probe.frame(132); probe.frame(148);
+    expect(render).toHaveBeenCalledTimes(2);
+    engine.resume(); probe.frame(164); probe.frame(180);
+    expect(render).toHaveBeenCalledTimes(4);
+    engine.menu(); probe.frame(196); expect(render).toHaveBeenCalledTimes(5);
+  });
   it('暂停后的长间隔不计入游戏时长', (): void => {
     engine.start('zen'); probe.update(5); engine.pause(); probe.update(300);
     expect(engine.session.elapsed).toBe(5); engine.resume(); probe.update(1);

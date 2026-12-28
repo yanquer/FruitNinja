@@ -33,6 +33,7 @@ export class GameEngine {
   private width = 0;
   private height = 0;
   private frameId = 0;
+  private needsPaint = true;
   private lastTime = 0;
   private spawnIn = 0.3;
   private nextId = 1;
@@ -86,11 +87,12 @@ export class GameEngine {
       fruit.x *= this.width / oldWidth; fruit.y *= this.height / oldHeight;
       fruit.vx *= this.width / oldWidth; fruit.vy *= this.height / oldHeight;
     }
-    this.settleStrokes(); this.trails = [];
+    this.settleStrokes(); this.trails = []; this.needsPaint = true;
   }
 
   /** 开始新局并清空所有上一局残留效果。 */
   start(mode: Mode, level?: Level): void {
+    this.needsPaint = true;
     this.session.start(mode, level); this.fruits = []; this.halves = []; this.particles = []; this.labels = []; this.trails = [];
     this.strokes.clear(); this.spawnIn = 0.7; this.didEnd = false; this.flash = 0; this.lastTime = 0;
     this.nextPowerAt = 5; this.powerIndex = Math.floor(Math.random() * 3);
@@ -98,11 +100,11 @@ export class GameEngine {
     this.audio.enabled = this.settings.sound; this.audio.unlock(); this.audio.tick(); this.callbacks.update(this.session);
   }
   /** 暂停前完成当前连斩，防止抬手事件丢失。 */
-  pause(): void { this.settleStrokes(); this.session.pause(); }
+  pause(): void { this.needsPaint = true; this.settleStrokes(); this.session.pause(); }
   /** 恢复时重置帧基准，避免将暂停时长算入物理。 */
   resume(): void { this.session.resume(); this.lastTime = 0; this.audio.unlock(); }
   /** 回到标题场景，不为放弃的游戏保存结算。 */
-  menu(): void { this.session.phase = 'menu'; this.strokes.clear(); this.fruits = []; this.trails = []; this.labels = []; this.waveCue = undefined; }
+  menu(): void { this.needsPaint = true; this.session.phase = 'menu'; this.strokes.clear(); this.fruits = []; this.trails = []; this.labels = []; this.waveCue = undefined; }
   /** 提供波次状态给 HUD，暂停时保留同一个预告。 */
   get waveStatus(): string { return this.waveCue ? '下一波即将抛出' : `第 ${Math.max(1, this.waveIndex)} 波`; }
   /** 释放本实例的画布观察、输入事件与动画循环。 */
@@ -114,7 +116,7 @@ export class GameEngine {
     try { if (style === 'advanced') await loadAdvancedArt(); }
     catch { return false; }
     if (request !== this.artRequest) return false;
-    this.artStyle = style;
+    this.artStyle = style; this.needsPaint = true;
     paintLandscape(this.backdrop, Math.round(this.width), Math.round(this.height), style);
     return true;
   }
@@ -418,7 +420,14 @@ export class GameEngine {
     const delta = this.lastTime ? Math.max(0, (time - this.lastTime) / 1000) : 0;
     this.lastTime = time;
     if (!document.hidden) {
-      this.update(delta); this.render(); this.updateIn -= delta;
+      // 静止场景保留画布，刀光等效果消退的最后一帧仍需重绘。
+      const fading = this.trails.length > 0 || this.flash > 0 || this.comboPulse > 0;
+      this.update(delta);
+      if (this.needsPaint || fading || this.session.phase === 'playing' ||
+          (this.session.phase === 'menu' && !this.reducedMotion) || (this.session.phase === 'over' && !this.didEnd)) {
+        this.render(); this.needsPaint = false;
+      }
+      this.updateIn -= delta;
       if (this.updateIn <= 0 && this.session.phase === 'playing') { this.callbacks.update(this.session); this.updateIn = 0.08; }
       if (this.session.phase === 'over' && !this.didEnd) {
         this.didEnd = true; this.strokes.clear(); this.callbacks.update(this.session); this.callbacks.end(this.session.result());
