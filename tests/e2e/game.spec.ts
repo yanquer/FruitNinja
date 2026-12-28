@@ -822,3 +822,23 @@ test('关卡存储失败如实展示，原始错误可诊断且恢复后次数�
   });
   expect(attempts).toBe(1);
 });
+
+test('自由模式结算保留保存失败提示，恢复后只记一局', async ({ page }): Promise<void> => {
+  await openGame(page); await page.locator('#start').click();
+  await page.evaluate(async (): Promise<void> => {
+    const original = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = (): never => {
+      IDBObjectStore.prototype.put = original;
+      throw new DOMException('Free play quota probe', 'QuotaExceededError');
+    };
+    const { game } = await import(document.querySelector<HTMLScriptElement>('script[src*="/src/main.ts"]')!.src);
+    game.session.slice(); game.session.bomb();
+  });
+  await expect(page.locator('#dialog')).toContainText('保存失败，战绩暂存于当前会话');
+  await page.locator('#return').click(); await page.locator('#records').click();
+  await expect(page.locator('.record-table')).toBeVisible();
+  await page.reload(); await page.locator('#records').click();
+  const row = page.getByRole('row').filter({ hasText: '经典模式' });
+  await expect(row.locator('td').first()).toHaveText('10');
+  await expect(row.locator('td').last()).toHaveText('1');
+});
