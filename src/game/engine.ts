@@ -254,7 +254,8 @@ export class GameEngine {
   private prepareWave(level: Level): void {
     const index = this.waveIndex++;
     const wave = levelWave(level, index);
-    this.waveCue = { ...wave, index, delay: 0.5 };
+    // 狂热期间未预警的炸弹不能在出场前临时加入。预告后开启狂热仍由出场检查拦截。
+    this.waveCue = { ...wave, bomb: wave.bomb && this.session.effects.frenzy <= 0, index, delay: 0.5 };
     this.spawnIn = (this.session.effects.frenzy > 0 ? 1.05 : level.interval) + (index % 4 === 3 ? 0.8 : 0);
   }
 

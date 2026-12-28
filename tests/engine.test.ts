@@ -22,6 +22,7 @@ interface EngineProbe {
   cut: (from: Point, to: Point, pointer: number) => void;
   endStroke: (pointer: number) => void;
   spawn: () => void;
+  waveIndex: number;
   particles: unknown[];
   canvas: HTMLCanvasElement;
   render: () => void;
@@ -110,6 +111,15 @@ describe('引擎真实时间', (): void => {
   it('缓速只减慢物理，真实时间照常推进', (): void => {
     engine.start('arcade'); probe.fruits = [{ ...fruit(1, 100), vx: 100 }]; engine.session.activate('freeze');
     probe.update(0.02); expect(probe.fruits[0].x).toBeCloseTo(101.1); expect(engine.session.elapsed).toBe(0.02);
+  });
+  it.each(['预告时狂热', '出场前开启狂热', '无狂热'])('%s 时出场炸弹必须经过预警', (state: string): void => {
+    engine.start('arcade', LEVELS[8]); probe.waveIndex = 2;
+    if (state === '预告时狂热') engine.session.effects.frenzy = 0.45;
+    probe.spawn();
+    if (state === '出场前开启狂热') engine.session.activate('frenzy');
+    for (let frame = 0; frame < 34; frame++) probe.update(1 / 60);
+    expect(probe.fruits.filter(item => item.kind !== 'bomb')).toHaveLength(4);
+    expect(probe.fruits.some(item => item.kind === 'bomb')).toBe(state === '无狂热');
   });
   it('狂热不生成炸弹，单波严格限制在二十枚以内', (): void => {
     engine.start('arcade'); engine.session.tick(10); engine.session.activate('frenzy');
