@@ -865,7 +865,7 @@ test('自由模式结算保留保存失败提示，恢复后只记一局', async
 
 test('横屏断点附近的关卡与自由模式操作均避开顶栏和底栏', async ({ page }): Promise<void> => {
   await openGame(page);
-  for (const [width, height] of [[667, 280], [640, 351], [915, 375], [844, 421], [768, 521], [1024, 601], [1101, 768]]) {
+  for (const [width, height] of [[480, 270], [667, 280], [640, 351], [915, 375], [844, 421], [768, 521], [1024, 601], [1101, 768]]) {
     await page.setViewportSize({ width, height });
     for (const mode of ['journey', 'free']) {
       await page.locator('#nav-' + mode).click();
@@ -874,6 +874,10 @@ test('横屏断点附近的关卡与自由模式操作均避开顶栏和底栏',
       for (const selector of ['#armory', mode === 'journey' ? '#start-level' : '#start']) {
         const box = await page.locator(selector).boundingBox();
         expect(box!.y + box!.height, selector + ' ' + height).toBeLessThanOrEqual(footer!.y);
+      }
+      if (mode === 'journey') {
+        const goal = await page.locator('.level-goal').boundingBox();
+        expect(goal!.y + goal!.height).toBeLessThanOrEqual(footer!.y);
       }
       const first = await page.locator(mode === 'journey' ? '.chapter-navigation' : '.mode-picker').boundingBox();
       expect(first!.y, mode + ' ' + height).toBeGreaterThanOrEqual(nav!.y + nav!.height);

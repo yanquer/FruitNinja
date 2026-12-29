@@ -921,6 +921,10 @@ dialog[data-kind="level-result"] { width: min(700px, calc(100% - 32px)); }
   .level-launch .start-button { width: clamp(90px, 20vw, 116px); }
 }
 @media (max-height: 310px) and (orientation: landscape) {
+  .topbar { padding-top: max(4px, env(safe-area-inset-top)); }
+  .menu-bottom { bottom: max(4px, env(safe-area-inset-bottom)); }
+  .level-map { padding-block: 1px; }
+  .journey-summary > span:first-child { flex-basis: auto; }
   h1 { font-size: 36px; }
   .journey-summary { margin-top: 5px; padding-top: 4px; }
   .equipment-button { margin-top: 5px; }
