@@ -2,7 +2,7 @@
 import { chromium } from '@playwright/test';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 
-const source = await readFile(new URL('../public/assets/icon-source.png', import.meta.url));
+const source = await readFile(new URL('./icons/icon-source.png', import.meta.url));
 const variants = [
   { path: 'public/assets/icon-192.png', size: 192, round: false, inset: 0 },
   { path: 'public/assets/icon-512.png', size: 512, round: false, inset: 0 },

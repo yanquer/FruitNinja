@@ -20,6 +20,8 @@ for (const [name, launcher, options] of targets) {
       return urls;
     });
     assert(cached.some(url => url.includes('title-font.ttf')), '中文字体必须离线缓存');
+    assert(!cached.some(url => url.endsWith('/icon-source.png')), '图标生成原图不应进入离线包');
+    assert(cached.some(url => url.includes('icon-192.png')), '小尺寸安装图标必须离线缓存');
     assert(cached.some(url => url.includes('icon-512.png')), '安装图标必须离线缓存');
     assert(cached.some(url => url.includes('advanced/landscape.webp')), '高级背景必须离线缓存');
     assert(cached.some(url => url.includes('advanced/fruits.webp')), '高级水果图集必须离线缓存');
