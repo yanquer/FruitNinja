@@ -11,6 +11,8 @@ interface Fruit extends Point { id: number; kind: FruitKind; vx: number; vy: num
 interface Particle extends Point { vx: number; vy: number; life: number; maxLife: number; radius: number; color: string }
 interface Half extends Fruit { side: number; life: number }
 interface Trail extends Point { life: number; pointer: number }
+// 仅抵消秒数反复相减的浮点尾差，避免整整迟一个物理子步。
+const clockEpsilon = 1e-10;
 const comboFont = '600 26px "PingFang SC", sans-serif';
 interface Label extends Point { text: string; life: number; color: string }
 interface Stroke { point: Point; count: number; lastHit: number }
@@ -275,8 +277,9 @@ export class GameEngine {
     const index = this.waveIndex++;
     const wave = levelWave(level, index);
     // 狂热期间未预警的炸弹不能在出场前临时加入。预告后开启狂热仍由出场检查拦截。
-    this.waveCue = { ...wave, bomb: wave.bomb && this.session.effects.frenzy <= 0, index, delay: 0.5 };
-    this.spawnIn = (this.session.effects.frenzy > 0 ? 1.05 : level.interval) + (index % 4 === 3 ? 0.8 : 0);
+    const overrun = Math.min(0, this.spawnIn);
+    this.waveCue = { ...wave, bomb: wave.bomb && this.session.effects.frenzy <= 0, index, delay: 0.5 + overrun };
+    this.spawnIn = overrun + (this.session.effects.frenzy > 0 ? 1.05 : level.interval) + (index % 4 === 3 ? 0.8 : 0);
   }
 
   /** 以固定的空间编排抛出果阵，炸弹单独走外侧通道，避免随机重叠。 */
@@ -323,9 +326,13 @@ export class GameEngine {
   private updatePhysics(delta: number): void {
     if (this.waveCue) {
       this.waveCue.delay -= delta;
-      if (this.waveCue.delay <= 0) { this.releaseWave(this.waveCue); this.waveCue = undefined; }
+      if (this.waveCue.delay <= clockEpsilon) { this.releaseWave(this.waveCue); this.waveCue = undefined; }
     }
-    this.spawnIn -= delta; if (this.spawnIn <= 0 && this.fruits.length < 20) this.spawn();
+    this.spawnIn -= delta;
+    if (this.spawnIn <= clockEpsilon) {
+      if (this.fruits.length < 20) this.spawn();
+      else this.spawnIn = 0; // 满场等待不计入下一波的计时余量。
+    }
     if (this.session.effects.freeze > 0) delta *= 0.55;
     const gravity = this.height * 1.2;
     for (const fruit of this.fruits) {

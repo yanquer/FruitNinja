@@ -91,6 +91,21 @@ describe('引擎真实时间', (): void => {
     for (let frame = 0; frame < fps * 10; frame++) probe.update(1 / fps);
     expect(engine.session.elapsed).toBeCloseTo(10); expect(engine.waveStatus).toBe('第 4 波');
   });
+  it.each([20, 30, 60, 90, 120, 144])('%i FPS 下出师一刀的第 25 波按设计时刻抛出', (fps: number): void => {
+    engine.start('arcade', LEVELS[11]);
+    let releases = 0;
+    // 首波 0.7 秒准备加 0.5 秒预告，之后 24 个间隔含 6 次额外收刀。
+    const deadline = 44.4;
+    for (let frame = 0; frame < Math.ceil(deadline * fps); frame++) {
+      probe.update(1 / fps);
+      if (probe.fruits.length) {
+        releases++;
+        if (releases === 25) expect(frame + 1).toBe(Math.ceil(deadline * fps));
+        probe.fruits = [];
+      }
+    }
+    expect(releases).toBe(25);
+  });
   it('真实切割特殊果触发双倍，特殊果自身计分只发生一次', (): void => {
     engine.start('arcade'); probe.fruits = [{ ...fruit(1, 100), power: 'double' }];
     probe.strokes.set(1, { point: { x: 50, y: 200 }, count: 0, lastHit: 0 });
