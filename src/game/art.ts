@@ -30,28 +30,65 @@ function leaf(ctx: Context, x: number, y: number, size: number, angle: number): 
 /** 为不同水果绘制完整外皮与结构细节。 */
 function wholeFruit(ctx: Context, kind: FruitKind): void {
   const palettes: Record<FruitKind, [string, string, string]> = {
-    watermelon: ['#bad85c', '#417b36', '#123a24'], orange: ['#ffdd79', '#f69922', '#ab4614'],
-    kiwi: ['#d1b47d', '#896747', '#4c3426'], apple: ['#ffa386', '#e6483d', '#8c202d'],
-    plum: ['#cca5e1', '#8259a8', '#402349'], bomb: ['#7e9392', '#354344', '#111e20'],
+    watermelon: ['#e2ef75', '#87bb38', '#25542a'], orange: ['#ffdd79', '#f69922', '#ab4614'],
+    kiwi: ['#e7c382', '#b28249', '#5c3725'], apple: ['#ff8963', '#f53732', '#940e2d'],
+    plum: ['#e6bcf4', '#9651ad', '#391755'], bomb: ['#7e9392', '#354344', '#111e20'],
   };
   ctx.fillStyle = skin(ctx, ...palettes[kind]); ctx.beginPath();
-  ctx.ellipse(0, 3, kind === 'watermelon' ? 88 : 78, kind === 'kiwi' ? 87 : 79, 0, 0, TAU); ctx.fill();
+  if (kind === 'apple') {
+    // 两侧果肩和底部凹口在小尺寸下也能区别于橙子。
+    ctx.moveTo(0, -60);
+    ctx.bezierCurveTo(-62, -98, -101, -40, -71, 30);
+    ctx.bezierCurveTo(-49, 89, -31, 84, 0, 74);
+    ctx.bezierCurveTo(32, 85, 51, 88, 73, 26);
+    ctx.bezierCurveTo(99, -43, 55, -97, 0, -60);
+    ctx.closePath();
+  } else {
+    ctx.ellipse(0, 3, kind === 'watermelon' ? 88 : kind === 'kiwi' ? 72 : 78, kind === 'kiwi' ? 88 : 79, 0, 0, TAU);
+  }
+  ctx.fill();
+  if (kind !== 'bomb') {
+    ctx.strokeStyle = '#fff4be80'; ctx.lineWidth = 2.5; ctx.stroke();
+  }
   ctx.save(); ctx.clip();
   if (kind === 'watermelon') {
-    ctx.strokeStyle = '#244f27'; ctx.lineWidth = 11;
+    // 深浅相间的瓜纹向两极收拢，起伏固定，旋转时不会闪烁。
+    ctx.fillStyle = '#195729d9';
     for (let i = -3; i <= 3; i++) {
-      ctx.beginPath(); ctx.moveTo(i * 17, -83); ctx.bezierCurveTo(i * 33 - 12, -20, i * 32 + 8, 30, i * 16, 89); ctx.stroke();
+      ctx.beginPath();
+      for (const side of [-1, 1]) {
+        for (let step = -20; step <= 20; step++) {
+          const t = step * side / 20;
+          const spread = 1 - 0.74 * t * t;
+          const ripple = Math.sin(step * 2.6 + i) * 2 + Math.cos(step * 0.72) * 1.5;
+          ctx.lineTo((i * 28 + side * 6 + ripple) * spread, 3 + t * 80);
+        }
+      }
+      ctx.fill();
     }
   }
-  if (kind === 'orange' || kind === 'kiwi') {
-    for (let i = 0; i < 290; i++) {
-      const a = i * 2.39996; const r = Math.sqrt(i / 290) * 84;
-      ellipse(ctx, Math.cos(a) * r, Math.sin(a) * r, 1.15, kind === 'kiwi' ? 3 : 0.85, '#70401625', a);
+  if (kind === 'orange' || kind === 'kiwi' || kind === 'apple') {
+    for (let i = 0; i < 360; i++) {
+      const a = i * 2.39996 + Math.sin(i * 31) * 0.12; const r = Math.sqrt(i / 360) * 87;
+      const light = i % 3 === 0;
+      ellipse(ctx, Math.cos(a) * r, Math.sin(a) * r, light ? 1.4 : 1, kind === 'kiwi' ? 4 : 1,
+        light ? '#fff3ab52' : '#67331433', a + Math.sin(i) * 0.45);
     }
   }
-  if (kind === 'apple') {
-    ctx.strokeStyle = '#ffb16825'; ctx.lineWidth = 2;
-    for (let i = -5; i < 5; i++) { ctx.beginPath(); ctx.ellipse(i * 8, 0, 25, 77, 0, -1.4, 1.4); ctx.stroke(); }
+  if (kind === 'plum') {
+    ctx.strokeStyle = '#4820598c'; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.moveTo(0, -72); ctx.bezierCurveTo(49, -44, 50, 37, 12, 79); ctx.stroke();
+    ctx.strokeStyle = '#f6a7d780'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(7, -72); ctx.bezierCurveTo(56, -44, 56, 37, 18, 79); ctx.stroke();
+  }
+  if (kind !== 'bomb') {
+    const rim = ctx.createRadialGradient(0, 0, 48, 0, 0, 83);
+    rim.addColorStop(0, '#37151e00'); rim.addColorStop(0.68, '#37151e32'); rim.addColorStop(1, '#ffda7855');
+    ctx.fillStyle = rim; ctx.fillRect(-100, -100, 200, 200);
+    if (kind !== 'kiwi') {
+      ellipse(ctx, -44, -35, 8, 19, '#fffee798', 0.66);
+      ellipse(ctx, -27, -53, 5, 4, '#fffff4b0');
+    }
   }
   const shine = ctx.createRadialGradient(-29, -38, 1, -29, -38, 50);
   shine.addColorStop(0, '#fff5d742'); shine.addColorStop(1, '#fff5d700');
@@ -65,10 +102,18 @@ function wholeFruit(ctx: Context, kind: FruitKind): void {
     }
     ctx.strokeStyle = '#b0bdb080'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 2, 57, -2.9, -1.9); ctx.stroke();
     ctx.strokeStyle = '#efb291'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(-16, -13); ctx.lineTo(16, 19); ctx.moveTo(16, -13); ctx.lineTo(-16, 19); ctx.stroke();
+  } else if (kind === 'kiwi') {
+    ellipse(ctx, 0, -66, 18, 10, '#714225');
+    ellipse(ctx, 0, -68, 11, 6, '#d6b073');
+  } else if (kind === 'watermelon') {
+    ctx.strokeStyle = '#b0c358'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(0, -73); ctx.bezierCurveTo(3, -103, 39, -93, 23, -81); ctx.stroke();
   } else {
-    ctx.strokeStyle = '#756044'; ctx.lineWidth = 6; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(0, -72); ctx.quadraticCurveTo(-2, -86, 6, -95); ctx.stroke();
-    if (kind !== 'kiwi') leaf(ctx, 3, -83, 42, -0.2);
+    const stem = kind === 'apple' ? -51 : -68;
+    ellipse(ctx, 0, stem, 15, 5, '#501e1d66');
+    ctx.strokeStyle = '#8e5a2f'; ctx.lineWidth = 7; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(0, stem); ctx.quadraticCurveTo(-2, -78, -12, -92); ctx.stroke();
+    leaf(ctx, -4, -73, kind === 'apple' ? 63 : 46, -0.35);
   }
 }
 
