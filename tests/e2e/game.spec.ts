@@ -43,6 +43,8 @@ test('局内纪录目标固定，结算展示提高的真实分数', async ({ pa
   await page.getByRole('button', { name: '开始游戏' }).click();
   await expect(page.locator('#high-score')).toHaveText('历史最佳 50');
   await expect(page.locator('#record-target')).toContainText('再得 51 分');
+  await expect(page.locator('#record-progress')).toHaveAttribute('value', '0');
+  await expect(page.locator('#record-progress')).toHaveAttribute('max', '51');
   await page.evaluate(async (): Promise<void> => {
     const { game } = await import(document.querySelector<HTMLScriptElement>('script[src*="/src/main.ts"]')!.src);
     for (let index = 0; index < 6; index++) game.session.slice();
@@ -50,6 +52,7 @@ test('局内纪录目标固定，结算展示提高的真实分数', async ({ pa
   await expect(page.locator('#record-target')).toHaveText('新纪录，继续出刀！');
   await expect(page.locator('#high-score')).toHaveText('历史最佳 50');
   await expect(page.locator('#record-announcement')).toHaveText('已突破历史纪录！');
+  await expect(page.locator('#record-progress')).toHaveAttribute('value', '51');
   await page.evaluate(async (): Promise<void> => {
     const { game } = await import(document.querySelector<HTMLScriptElement>('script[src*="/src/main.ts"]')!.src); game.session.tick(90);
   });

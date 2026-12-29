@@ -26,6 +26,7 @@ let viewRevision = 0;
 let roundRevision = 0;
 let roundBest = 0;
 let recordAnnounced = false;
+let lastObjectives = '';
 let toastTimer = 0;
 let resumeTimer = 0;
 let pendingSaves = 0;
@@ -80,7 +81,7 @@ app.innerHTML = `
       </div>
     </section>
     <section id="hud" class="hud" aria-label="游戏状态" hidden>
-      <div class="score-block"><span id="score-label">本局得分</span><strong id="score">0</strong><small id="high-score">最佳 0</small><div class="record-chase"><span id="record-target"></span><progress id="record-progress" aria-label="追赶历史纪录的进度"></progress></div></div>
+      <div class="score-block"><span id="score-label">本局得分</span><strong id="score">0</strong><small id="high-score">最佳 0</small><div class="record-chase"><span id="record-target"></span><progress id="record-progress" value="0" aria-label="追赶历史纪录的进度"></progress></div></div>
       <div id="level-hud" class="level-hud" hidden><span id="level-hud-name"></span><div id="level-objectives"></div><small id="wave-status"></small></div>
       <span id="record-announcement" class="visually-hidden" role="status"></span>
       <div class="round-center"><span id="round-mode">经典模式</span><div id="round-limit"></div></div>
@@ -209,16 +210,25 @@ function renderLevelDetail(): void {
   });
 }
 
+/** 保留未变化的文字节点，避免每次 HUD 采样都触发重新排版。 */
+function hudText(target: HTMLElement, value: string): void {
+  if (target.textContent !== value) target.textContent = value;
+}
+
 /** 显示关卡目标的即时进度和触雷次数，完成后仍保留可读的目标。 */
 function updateLevelHud(session: Session): void {
   const level = session.level;
-  element('#level-hud').hidden = !level;
+  element('#level-hud').toggleAttribute('hidden', !level);
   app.classList.toggle('is-journey', Boolean(level));
   if (!level) return;
-  element('#level-hud-name').textContent = `${CHAPTERS[level.chapter].short} · ${level.name}`;
+  hudText(element('#level-hud-name'), `${CHAPTERS[level.chapter].short} · ${level.name}`);
   const objectives = `<span class="${session.sliced >= level.fruit ? 'goal-met' : ''}">水果 <b>${Math.min(session.sliced, level.fruit)} / ${level.fruit}</b>${session.sliced >= level.fruit ? icon('check') : ''}</span>${level.combo ? `<span class="${session.bestCombo >= level.combo ? 'goal-met' : ''}">连斩 <b>${Math.min(session.bestCombo, level.combo)} / ${level.combo}</b>${session.bestCombo >= level.combo ? icon('check') : ''}</span>` : ''}${level.bombs ? `<span class="bomb-counter">触雷 <b>${session.bombHits} / 3</b></span>` : ''}`;
-  if (element('#level-objectives').innerHTML !== objectives) element('#level-objectives').innerHTML = objectives;
-  element('#wave-status').textContent = game.waveStatus;
+  // SVG 自闭合标签序列化后会改变形式，直接比较上次写入的模板。
+  if (lastObjectives !== objectives) {
+    element('#level-objectives').innerHTML = objectives;
+    lastObjectives = objectives;
+  }
+  hudText(element('#wave-status'), game.waveStatus);
 }
 
 /** 清理开局准备，所有导航和中断路径均可安全调用。 */
@@ -377,33 +387,39 @@ function backToMenu(): void {
 
 /** 仅更新必要的 HUD 文本，避免每帧重建 DOM。 */
 function updateHud(session: Session): void {
-  element('#score').textContent = String(session.score);
-  element('#high-score').textContent = `历史最佳 ${roundBest}`;
-  element('#high-score').hidden = Boolean(session.level);
-  element('.record-chase').hidden = Boolean(session.level);
+  hudText(element('#score'), String(session.score));
+  hudText(element('#high-score'), `历史最佳 ${roundBest}`);
+  element('#high-score').toggleAttribute('hidden', Boolean(session.level));
+  element('.record-chase').toggleAttribute('hidden', Boolean(session.level));
   updateLevelHud(session);
   const beaten = session.score > roundBest;
-  element('#record-target').textContent = beaten ? '新纪录，继续出刀！' : roundBest ? `再得 ${roundBest - session.score + 1} 分，突破纪录` : '写下你的第一份纪录';
+  hudText(element('#record-target'), beaten ? '新纪录，继续出刀！' : roundBest ? `再得 ${roundBest - session.score + 1} 分，突破纪录` : '写下你的第一份纪录');
   element('.record-chase').classList.toggle('is-record', beaten);
   const recordProgress = element<HTMLProgressElement>('#record-progress');
-  recordProgress.max = roundBest + 1; recordProgress.value = Math.min(session.score, roundBest + 1);
-  recordProgress.hidden = !roundBest;
+  if (recordProgress.max !== roundBest + 1) recordProgress.max = roundBest + 1;
+  const value = Math.min(session.score, roundBest + 1);
+  if (recordProgress.value !== value) recordProgress.value = value;
+  recordProgress.toggleAttribute('hidden', !roundBest);
   if (beaten && !session.level && !recordAnnounced) { element('#record-announcement').textContent = '已突破历史纪录！'; recordAnnounced = true; }
-  element('#round-mode').textContent = session.level ? '修行之路' : MODES[session.mode].name;
+  hudText(element('#round-mode'), session.level ? '修行之路' : MODES[session.mode].name);
   const limit = element('#round-limit');
+  let remainingLabel: string;
   if (!session.level && session.mode === 'classic') {
     limit.classList.remove('time-warning');
     const lives = [0, 1, 2].map((index: number): string => `<span class="life ${index < session.misses ? 'lost' : ''}" aria-hidden="true"></span>`).join('');
     if (limit.innerHTML !== lives) limit.innerHTML = lives;
-    limit.setAttribute('aria-label', `剩余 ${3 - session.misses} 次漏果机会`);
+    remainingLabel = `剩余 ${3 - session.misses} 次漏果机会`;
   } else {
-    limit.textContent = `${Math.ceil(session.remaining)} 秒`; limit.classList.toggle('time-warning', session.remaining <= 10);
-    limit.setAttribute('aria-label', `剩余 ${Math.ceil(session.remaining)} 秒`);
+    hudText(limit, `${Math.ceil(session.remaining)} 秒`); limit.classList.toggle('time-warning', session.remaining <= 10);
+    remainingLabel = `剩余 ${Math.ceil(session.remaining)} 秒`;
   }
-  element('#game-tip').hidden = Boolean(session.level) || session.elapsed > 3;
-  element('#game-tip').textContent = session.mode === 'arcade' ? '切开彩环特殊果，触发缓速、双倍或狂热' : '划过水果，开始你的刀锋练习';
+  if (limit.getAttribute('aria-label') !== remainingLabel) limit.setAttribute('aria-label', remainingLabel);
+  element('#game-tip').toggleAttribute('hidden', Boolean(session.level) || session.elapsed > 3);
+  hudText(element('#game-tip'), session.mode === 'arcade' ? '切开彩环特殊果，触发缓速、双倍或狂热' : '划过水果，开始你的刀锋练习');
   const progress = element<HTMLProgressElement>('#time-progress');
-  progress.hidden = !session.duration; progress.max = session.duration || 1; progress.value = session.remaining;
+  progress.toggleAttribute('hidden', !session.duration);
+  if (progress.max !== (session.duration || 1)) progress.max = session.duration || 1;
+  if (progress.value !== session.remaining) progress.value = session.remaining;
   progress.classList.toggle('time-warning', session.remaining <= 10);
   const effects = (Object.keys(POWER_UPS) as PowerUp[]).filter((power): boolean => session.effects[power] > 0);
   const powerMarkup = effects.map((power): string => `<div class="power-chip power-${power}"><b>${POWER_UPS[power].mark}</b><span>${POWER_UPS[power].name}</span><strong>${Math.ceil(session.effects[power])}s</strong></div>`).join('');
