@@ -4,7 +4,7 @@ import { GameEngine, type EngineCallbacks } from '../src/game/engine';
 import { defaultSave } from '../src/storage';
 import type { FruitKind, Point, PowerUp } from '../src/game/rules';
 import { loadAdvancedArt } from '../src/game/advanced-art';
-import { paintLandscape } from '../src/game/art';
+import { fruitSprite, paintLandscape } from '../src/game/art';
 import * as blades from '../src/game/blades';
 import { LEVELS, type Level } from '../src/game/levels';
 
@@ -146,6 +146,21 @@ describe('引擎真实时间', (): void => {
     for (let frame = 0; frame < 34; frame++) probe.update(1 / 60);
     expect(probe.fruits.filter(item => item.kind !== 'bomb')).toHaveLength(4);
     expect(probe.fruits.some(item => item.kind === 'bomb')).toBe(state === '无狂热');
+  });
+  it('跨波重叠时炸弹置顶，双倍果移出危险区域后恢复标记', (): void => {
+    engine.start('arcade');
+    const bomb = fruit(1, 200, 'bomb');
+    const power: Fruit = { ...fruit(2, 200), power: 'double' };
+    probe.fruits = [bomb, power];
+    const draw = vi.spyOn(probe as EngineProbe & { drawPower: (item: Fruit) => void }, 'drawPower');
+    try {
+      probe.render();
+      expect(vi.mocked(fruitSprite).mock.calls.slice(-2).map(call => call[0])).toEqual(['apple', 'bomb']);
+      expect(draw).not.toHaveBeenCalled();
+      expect(probe.fruits).toEqual([bomb, power]);
+      power.x += 50; probe.render();
+      expect(draw).toHaveBeenCalledWith(power);
+    } finally { draw.mockRestore(); }
   });
   it('狂热不生成炸弹，单波严格限制在二十枚以内', (): void => {
     engine.start('arcade'); engine.session.tick(10); engine.session.activate('frenzy');

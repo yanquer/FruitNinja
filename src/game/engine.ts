@@ -14,6 +14,7 @@ interface Trail extends Point { life: number; pointer: number; from?: Point }
 // 仅抵消秒数反复相减的浮点尾差，避免整整迟一个物理子步。
 const clockEpsilon = 1e-10;
 const waveLead = 0.5;
+const hitRadiusScale = 0.88;
 const comboFont = '600 26px "PingFang SC", sans-serif';
 interface Label extends Point { text: string; life: number; color: string }
 interface Stroke { point: Point; count: number; lastHit: number }
@@ -216,7 +217,7 @@ export class GameEngine {
     const stroke = this.strokes.get(pointer)!;
     if (stroke.count && hitTime - stroke.lastHit > 0.22 + clockEpsilon) this.awardCombo(stroke);
     const hits = this.fruits.map((fruit: Fruit): { fruit: Fruit; entry: number } => ({
-      fruit, entry: segmentCircleEntry(from, to, fruit, fruit.radius * 0.88) ?? Infinity,
+      fruit, entry: segmentCircleEntry(from, to, fruit, fruit.radius * hitRadiusScale) ?? Infinity,
     })).filter((hit): boolean => Number.isFinite(hit.entry)).sort((a, b): number => a.entry - b.entry);
     for (const { fruit } of hits) {
       this.fruits.splice(this.fruits.indexOf(fruit), 1);
@@ -395,7 +396,9 @@ export class GameEngine {
     }
     if (side) { ctx.beginPath(); ctx.rect(side < 0 ? -size : 0, -size, size, size * 2); ctx.clip(); }
     ctx.drawImage(fruitSprite(fruit.kind, cut, this.artStyle), -size / 2, -size / 2, size, size); ctx.restore();
-    if (fruit.power && !cut) this.drawPower(fruit);
+    // 果心进入炸弹判定区时，彩环和奖励文字会把炸弹误标为可切目标。
+    if (fruit.power && !cut && !this.fruits.some(other => other.kind === 'bomb' &&
+        Math.hypot(other.x - fruit.x, other.y - fruit.y) <= other.radius * hitRadiusScale)) this.drawPower(fruit);
   }
 
   /** 特殊果使用独立色环和文字标记，两套美术与色觉差异下均能辨认。 */
@@ -428,12 +431,14 @@ export class GameEngine {
     if (this.session.phase === 'menu') { this.drawMenu(); return; }
     if (this.waveCue) this.drawWaveCue(this.waveCue);
     for (const half of this.halves) this.drawFruit(half, true, half.side, Math.min(1, half.life * 2));
-    for (const fruit of this.fruits) this.drawFruit(fruit);
+    // 前后波可能相交，危险物置顶但不改变碰撞使用的原数组顺序。
+    for (const fruit of this.fruits) if (fruit.kind !== 'bomb') this.drawFruit(fruit);
     for (const particle of this.particles) {
       ctx.globalAlpha = particle.life / particle.maxLife; ctx.fillStyle = particle.color; ctx.beginPath();
       ctx.ellipse(particle.x, particle.y, particle.radius, particle.radius * 0.7, particle.vx * 0.01, 0, Math.PI * 2); ctx.fill();
     }
     ctx.globalAlpha = 1;
+    for (const fruit of this.fruits) if (fruit.kind === 'bomb') this.drawFruit(fruit);
     if (this.comboPulse && !this.reducedMotion) {
       ctx.strokeStyle = `rgba(214,235,163,${this.comboPulse * 1.3})`; ctx.lineWidth = 3;
       ctx.strokeRect(2, 2, this.width - 4, this.height - 4);
