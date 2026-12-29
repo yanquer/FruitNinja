@@ -92,8 +92,10 @@ h1 span:last-child { padding-left: 30px; margin-top: 6px; }
 .text-button:hover { background: #355849; }
 .record-value { color: var(--accent); font-size: 11px; padding-left: 12px; border-left: 1px solid var(--line); font-variant-numeric: tabular-nums; }
 .bottom-actions { display: flex; gap: 12px; }
-.hud { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
+.hud { position: absolute; inset: 0; pointer-events: none; }
 .hud button { pointer-events: auto; }
+/* 倒计时仅遮住冻结的游戏内容，可操作的按钮始终位于遮罩之上。 */
+.is-playing .topbar, .pause-button { z-index: 4; }
 .is-playing .topbar { justify-content: flex-end; padding-right: max(100px, calc(env(safe-area-inset-right) + 64px)); padding-top: max(20px, env(safe-area-inset-top)); }
 .is-playing .brand, .is-playing .local-badge, .is-playing #fullscreen { display: none; }
 .score-block { position: absolute; left: max(36px, env(safe-area-inset-left)); top: max(22px, env(safe-area-inset-top)); display: grid; grid-template-columns: auto auto; align-items: baseline; column-gap: 14px; text-shadow: 0 3px 5px #071814; }
@@ -937,6 +939,10 @@ dialog[data-kind="level-result"] .result-unlocks { display: flex; flex-wrap: wra
   .level-info svg { width: 18px; height: 18px; }
 }
 @media (max-height: 350px) and (orientation: landscape) {
+  .level-ready { padding-top: 48px; }
+  .ready-brief h2 { font-size: 34px; margin: 6px 0; }
+  .ready-brief > strong { font-size: 48px; margin-top: 6px; }
+  #ready-tip { font-size: 12px; margin-top: 6px; }
   .is-journey .power-status {
     top: calc(max(10px, env(safe-area-inset-top)) + 51px);
     right: calc(max(22px, env(safe-area-inset-right)) + 94px);
