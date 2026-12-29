@@ -24,6 +24,7 @@ interface EngineProbe {
   spawn: () => void;
   waveIndex: number;
   particles: unknown[];
+  halves: Fruit[];
   trails: Point[];
   labels: (Point & { text: string })[];
   canvas: HTMLCanvasElement;
@@ -305,6 +306,21 @@ describe('多指刀光', (): void => {
       expect(engine.session.score).toBe(10);
       expect(draw.mock.calls.map(([, from, to]): number[] => [from.x, to.x])).toEqual([[30, 770], [30, 770]]);
     } finally { draw.mockRestore(); }
+  });
+  it.each([[80, 0], [0, 80], [-60, 60], [0, 0]])('切果分离垂直于刀段 (%i, %i) 并保留原速度', (dx, dy): void => {
+    engine.start('zen');
+    const from = { x: 200 - dx / 2, y: 200 - dy / 2 };
+    probe.fruits = [{ ...fruit(1, 200), vx: 35, vy: -10 }];
+    probe.strokes.set(1, { point: from, count: 0, lastHit: 0 });
+    probe.cut(from, { x: from.x + dx, y: from.y + dy }, 1);
+    const [left, right] = probe.halves;
+    const vx = right.vx - left.vx; const vy = right.vy - left.vy;
+    expect(vx * dx + vy * dy).toBeCloseTo(0);
+    expect(Math.hypot(vx, vy)).toBeCloseTo(220);
+    expect((left.vx + right.vx) / 2).toBeCloseTo(35);
+    expect((left.vy + right.vy) / 2).toBeCloseTo(-55);
+    if (!dx && !dy) expect(vx).toBe(220);
+    expect(engine.session.score).toBe(10);
   });
   it('停刀超过刀光寿命后，下一段从最后触点起绘并按时淡出', (): void => {
     const draw = vi.spyOn(blades, 'drawBladeSegment');

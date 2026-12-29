@@ -10,8 +10,11 @@ export function paintBladePreview(canvas: HTMLCanvasElement, blade: Blade, art: 
   ctx.clearRect(0, 0, width, height); ctx.lineCap = 'butt';
   if (detailed) {
     const fruit = fruitSprite('watermelon', true, art); const size = height * 0.85;
+    const rotation = Math.atan2(width * 0.8, height * 0.6);
     for (const side of [-1, 1]) {
-      ctx.save(); ctx.translate(width * 0.51 + side * 15, height * 0.51 + side * 7); ctx.rotate(side * 0.16);
+      ctx.save();
+      ctx.translate(width * 0.5 + side * 15 * Math.cos(rotation), height * 0.55 + side * 15 * Math.sin(rotation));
+      ctx.rotate(rotation + side * 0.08);
       ctx.beginPath(); ctx.rect(side < 0 ? -size : 0, -size, size, size * 2); ctx.clip();
       ctx.drawImage(fruit, -size / 2, -size / 2, size, size); ctx.restore();
     }

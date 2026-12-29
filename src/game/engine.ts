@@ -239,7 +239,13 @@ export class GameEngine {
         }
         this.session.slice(); stroke.count++; stroke.lastHit = hitTime; this.audio.slice(stroke.count); this.vibrate(8);
         this.burst(fruit);
-        for (const side of [-1, 1]) this.halves.push({ ...fruit, side, vx: fruit.vx + side * 110, vy: fruit.vy - 45, spin: side * 1.7, life: 1.1 });
+        // 切面以局部纵轴分半。沿刀锋法线分离，原地点切保留左右分离。
+        const dx = to.x - from.x; const dy = to.y - from.y;
+        const rotation = dx || dy ? Math.atan2(dx, -dy) : 0;
+        const vx = Math.cos(rotation) * 110; const vy = Math.sin(rotation) * 110;
+        for (const side of [-1, 1]) this.halves.push({
+          ...fruit, side, rotation, vx: fruit.vx + side * vx, vy: fruit.vy - 45 + side * vy, spin: side * 1.7, life: 1.1,
+        });
         this.addLabel({ x: fruit.x, y: fruit.y - fruit.radius, text: `+${10 * this.session.multiplier}`, life: 0.65, color: '#fff3cb' });
       }
     }
