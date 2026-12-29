@@ -207,6 +207,19 @@ describe('连斩跨状态结算', (): void => {
     probe.fruits = [{ ...fruit(4, 300, 'orange', 700), vy: 100 }]; probe.update(0.01);
     expect(engine.session.phase).toBe('over'); expect(engine.session.score).toBe(45);
   });
+  it.each([false, true])('致命触雷不依赖下一帧保存成绩，修行=%s', (journey): void => {
+    if (journey) {
+      engine.start('arcade', LEVELS[3]);
+      engine.session.bomb(); engine.session.bomb();
+    } else engine.start('classic');
+    pendingCombo();
+    probe.fruits = [fruit(4, 400, 'bomb')];
+    probe.canvas.dispatchEvent(Object.assign(new Event('pointerup'), { pointerId: 1, clientX: 450, clientY: 200 }));
+    expect(callbacks.end).toHaveBeenCalledWith(expect.objectContaining({ score: journey ? 35 : 45, sliced: 3, combo: 3 }));
+    probe.frame(100); probe.frame(120);
+    engine.menu();
+    expect(callbacks.end).toHaveBeenCalledTimes(1);
+  });
   it('另一根手指触雷结束时也结算已命中的连斩', (): void => {
     engine.start('classic'); pendingCombo(); probe.fruits = [fruit(4, 400, 'bomb')];
     probe.strokes.set(2, { point: { x: 400, y: 200 }, count: 0, lastHit: probe.clock });

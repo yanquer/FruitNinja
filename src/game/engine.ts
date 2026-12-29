@@ -224,7 +224,7 @@ export class GameEngine {
         this.session.bomb(); this.audio.bomb(); this.flash = 0.28;
         this.addLabel({ x: fruit.x, y: fruit.y, text: this.session.level ? `触雷 ${this.session.bombHits}/3  −10` : this.session.mode === 'arcade' ? '炸弹！−10' : '小心炸弹！', life: 1, color: '#ffb79c' });
         this.burst(fruit); this.vibrate(80);
-        if (this.session.phase === 'over') break;
+        if (this.session.phase === 'over') { this.notifyEnd(); break; }
       } else {
         if (fruit.power) {
           // 双倍生效前兑现此前刀势，避免将已切普通果追溯为双倍奖励。
@@ -470,6 +470,15 @@ export class GameEngine {
     ctx.restore();
   }
 
+  /** 输入可能在两帧之间结束对局，立即交付快照，避免隐藏页面或重开时丢失。 */
+  private notifyEnd(): void {
+    if (this.session.phase !== 'over' || this.didEnd) return;
+    this.didEnd = true;
+    this.strokes.clear();
+    this.callbacks.update(this.session);
+    this.callbacks.end(this.session.result());
+  }
+
   /** 保留帧间真实时间用于规则计时，页面不可见时停止重绘。 */
   private frame(time: number): void {
     const delta = this.lastTime ? Math.max(0, (time - this.lastTime) / 1000) : 0;
@@ -484,9 +493,7 @@ export class GameEngine {
       }
       this.updateIn -= delta;
       if (this.updateIn <= 0 && this.session.phase === 'playing') { this.callbacks.update(this.session); this.updateIn = 0.08; }
-      if (this.session.phase === 'over' && !this.didEnd) {
-        this.didEnd = true; this.strokes.clear(); this.callbacks.update(this.session); this.callbacks.end(this.session.result());
-      }
+      this.notifyEnd();
     }
     this.frameId = requestAnimationFrame((next: number): void => this.frame(next));
   }
