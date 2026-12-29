@@ -306,6 +306,20 @@ describe('多指刀光', (): void => {
       expect(draw.mock.calls.map(([, from, to]): number[] => [from.x, to.x])).toEqual([[30, 770], [30, 770]]);
     } finally { draw.mockRestore(); }
   });
+  it('停刀超过刀光寿命后，下一段从最后触点起绘并按时淡出', (): void => {
+    const draw = vi.spyOn(blades, 'drawBladeSegment');
+    try {
+      engine.start('zen'); probe.fruits = [fruit(1, 180), fruit(2, 300)];
+      for (const [type, clientX] of [['pointerdown', 80], ['pointermove', 220], ['pointerup', 380]] as const) {
+        probe.canvas.dispatchEvent(Object.assign(new Event(type), { pointerId: 1, pointerType: 'touch', clientX, clientY: 200 }));
+        probe.render();
+        probe.update(0.3);
+      }
+      probe.render();
+      expect(draw.mock.calls.map(([, from, to]) => [from.x, to.x])).toEqual([[80, 220], [220, 380]]);
+      expect(probe.trails).toHaveLength(0);
+    } finally { draw.mockRestore(); }
+  });
   it('双指交错移动时分别绘制各自的连续轨迹', (): void => {
     const draw = vi.spyOn(blades, 'drawBladeSegment');
     try {

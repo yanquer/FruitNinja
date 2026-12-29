@@ -10,7 +10,7 @@ import { levelWave, type Level, type Formation } from './levels';
 interface Fruit extends Point { id: number; kind: FruitKind; vx: number; vy: number; radius: number; rotation: number; spin: number; power?: PowerUp }
 interface Particle extends Point { vx: number; vy: number; life: number; maxLife: number; radius: number; color: string }
 interface Half extends Fruit { side: number; life: number }
-interface Trail extends Point { life: number; pointer: number }
+interface Trail extends Point { life: number; pointer: number; from?: Point }
 // 仅抵消秒数反复相减的浮点尾差，避免整整迟一个物理子步。
 const clockEpsilon = 1e-10;
 const waveLead = 0.5;
@@ -136,8 +136,8 @@ export class GameEngine {
     const rect = this.canvas.getBoundingClientRect(); return { x: event.clientX - rect.left, y: event.clientY - rect.top };
   }
   /** 按下和移动共用刀光预算，多指交错时也只保留最近的轨迹点。 */
-  private addTrail(point: Point, pointer: number): void {
-    this.trails.push({ ...point, life: 0.16, pointer });
+  private addTrail(point: Point, pointer: number, from?: Point): void {
+    this.trails.push({ ...point, life: 0.16, pointer, from });
     if (this.trails.length > 100) this.trails.shift();
   }
   /** 在入口限制浮字总数，覆盖收刀结算与漏果等碰撞之外的反馈。 */
@@ -181,7 +181,7 @@ export class GameEngine {
     const point = this.point(event);
     if (point.x === stroke.point.x && point.y === stroke.point.y) return;
     this.cut(stroke.point, point, event.pointerId, event.timeStamp);
-    this.addTrail(point, event.pointerId);
+    this.addTrail(point, event.pointerId, stroke.point);
     stroke.point = point;
   }
   /** 抬手或取消时结算一次连斩并释放刀势。 */
@@ -438,12 +438,9 @@ export class GameEngine {
     }
     ctx.globalAlpha = 1; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     const blade = BLADES.find((item): boolean => item.id === this.settings.blade) ?? BLADES[0];
-    const previousByPointer = new Map<number, Trail>();
+    // 与碰撞共用该段起点。即使按住等待时旧刀光已淡出，新刀段也能完整显示。
     for (const current of this.trails) {
-      const previous = previousByPointer.get(current.pointer);
-      previousByPointer.set(current.pointer, current);
-      if (!previous) continue;
-      drawBladeSegment(ctx, previous, current, blade, current.life / 0.16);
+      if (current.from) drawBladeSegment(ctx, current.from, current, blade, current.life / 0.16);
     }
     ctx.globalAlpha = 1;
     if (this.flash && !this.reducedMotion) { ctx.fillStyle = `rgba(230,105,69,${this.flash * 0.8})`; ctx.fillRect(0, 0, this.width, this.height); }
