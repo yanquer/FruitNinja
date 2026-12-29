@@ -30,6 +30,7 @@ let lastObjectives = '';
 let toastTimer = 0;
 let resumeTimer = 0;
 let pendingSaves = 0;
+let storageWarning = '';
 let requestedArt: ArtStyle = 'basic';
 let artRequest = 0;
 let artStatus = '切换后立即生效，不影响玩法与战绩。';
@@ -440,6 +441,7 @@ function openDialog(kind: string, content: string): void {
   viewRevision++;
   if (!dialog.open) lastFocus = document.activeElement as HTMLElement | null;
   modalKind = kind; dialog.dataset.kind = kind; element('#dialog-content').innerHTML = content;
+  syncStorageWarning();
   if (!dialog.open) dialog.showModal();
   dialog.scrollTop = 0;
   // 异步战绩或结算完成时，方向引导仍须保持在最上层并接管焦点。
@@ -485,7 +487,15 @@ function interruptResume(): void { if (resumeTimer || readyTimer) { cancelResume
 
 /** 统一浮层标题与关闭按钮。 */
 function dialogHeader(title: string): string {
-  return `<div class="dialog-header"><h2 id="dialog-title">${title}</h2><button class="icon-button" data-close aria-label="关闭">${icon('close')}</button></div>`;
+  return `<div class="dialog-header"><div><h2 id="dialog-title">${title}</h2><small class="storage-warning" role="status" hidden></small></div><button class="icon-button" data-close aria-label="关闭">${icon('close')}</button></div>`;
+}
+
+/** 原生弹窗会遮住菜单提示，依赖存档的页面在标题下持续标明数据状态。 */
+function syncStorageWarning(): void {
+  if (!['records', 'settings', 'achievements', 'armory'].includes(modalKind)) return;
+  const warning = element('#dialog .storage-warning');
+  warning.textContent = storageWarning;
+  warning.hidden = !storageWarning;
 }
 
 /** 显示暂停界面，继续、重来与返回均有明确行为。 */
@@ -553,7 +563,7 @@ async function showArmory(): Promise<void> {
 /** 展示可持久化的美术版本、音效、粒子与振动设置。 */
 function showSettings(): void {
   if (game.session.phase === 'playing') game.pause();
-  openDialog('settings', `${dialogHeader('你的道场，你做主')}<p class="dialog-description">按喜欢的方式，享受每一刀。</p>${artOptions()}<div class="settings-list">${settingRow('sound', '游戏音效', '切果与连斩的清脆回响')}${settingRow('particles', '果汁特效', '飞溅粒子；关闭可减轻设备负担')}${settingRow('vibration', '触感反馈', '在支持振动的设备上轻轻回应')}</div><p class="storage-note">设置与战绩仅保存在当前浏览器。</p>`);
+  openDialog('settings', `${dialogHeader('你的道场，你做主')}<p class="dialog-description">按喜欢的方式，享受每一刀。</p>${artOptions()}<div class="settings-list">${settingRow('sound', '游戏音效', '切果与连斩的清脆回响')}${settingRow('particles', '果汁特效', '飞溅粒子；关闭可减轻设备负担')}${settingRow('vibration', '触感反馈', '在支持振动的设备上轻轻回应')}</div><p class="storage-note">设置与战绩不跨设备同步。</p>`);
   document.querySelectorAll<HTMLInputElement>('input[name="art-style"]').forEach((input: HTMLInputElement): void => {
     input.addEventListener('change', (): void => {
       const style: ArtStyle = input.value === 'advanced' ? 'advanced' : 'basic';
@@ -616,20 +626,27 @@ async function showRecords(): Promise<void> {
   if (request !== viewRevision) return;
   const journey = LEVELS.filter((level: Level): boolean => (save.journey[level.id]?.attempts ?? 0) > 0);
   const played = journey.length > 0 || Object.values(save.records).some((record): boolean => record.rounds > 0);
+  const description = played ? `你已切开 ${save.totalFruit} 枚水果。继续创造自己的纪录。`
+    : storageWarning ? '暂时无法确认历史战绩，存储恢复后请重新查看。' : '还没有战绩。第一份纪录，等你出鞘。';
   const journeyRows = journey.map((level: Level): string => {
     const record = save.journey[level.id];
     return `<tr><th>${level.name}<small>${CHAPTERS[level.chapter].name}</small></th><td>${record.stars} 星</td><td>${record.score}</td><td>${record.attempts}</td></tr>`;
   }).join('');
   openDialog('records', `
     ${dialogHeader('每一刀，都算数')}
-    <p class="dialog-description">${played ? `你已切开 ${save.totalFruit} 枚水果。继续创造自己的纪录。` : '还没有战绩。第一份纪录，等你出鞘。'}</p>
+    <p class="dialog-description">${description}</p>
     <table class="record-table">
       <caption>自由切果</caption>
       <thead><tr><th>模式 · ${Object.keys(MODES).length} 种</th><th>最高分</th><th>最高连斩</th><th>局数</th></tr></thead>
-      <tbody>${(Object.keys(MODES) as Mode[]).map((mode: Mode): string => `<tr><th>${MODES[mode].name}</th><td>${save.records[mode].score}</td><td>${save.records[mode].combo}</td><td>${save.records[mode].rounds}</td></tr>`).join('')}</tbody>
+      <tbody>${(Object.keys(MODES) as Mode[]).map((mode: Mode): string => {
+        const record = save.records[mode];
+        const unknown = storageWarning && !record.rounds && !record.score && !record.combo;
+        const values = unknown ? ['—', '—', '—'] : [record.score, record.combo, record.rounds];
+        return `<tr><th>${MODES[mode].name}</th>${values.map(value => `<td>${value}</td>`).join('')}</tr>`;
+      }).join('')}</tbody>
     </table>
     ${journey.length ? `<table class="record-table journey-record-table"><caption>修行关卡</caption><thead><tr><th>关卡 · ${journey.length} 关</th><th>最高星级</th><th>最高分</th><th>完成次数</th></tr></thead><tbody>${journeyRows}</tbody></table>` : ''}
-    <p class="storage-note">战绩仅保存在这台设备的当前浏览器中。</p>`);
+    <p class="storage-note">战绩不跨设备同步，请勿清除浏览器数据。</p>`);
 }
 
 /** 读取最新战绩并展示成就进度，异步结果不得覆盖用户后来打开的界面。 */
@@ -744,6 +761,9 @@ async function persist(change: (latest: SaveData) => void): Promise<boolean> {
   pendingSaves++; app.setAttribute('aria-busy', 'true');
   try {
     const saved = await updateSave(save, change);
+    storageWarning = !saved ? '存档失败，进度可能不完整。更改暂存于本次会话。'
+      : hasPendingLegacy(save) ? '本机存档已保存，旧战绩暂时无法读取。' : '';
+    syncStorageWarning();
     if (!saved) toast('当前浏览器无法保存记录，本次仍可正常游玩。');
     else if (hasPendingLegacy(save)) toast('本机存档已保存。旧战绩暂时无法读取，恢复后会自动合并。');
     updateSound(); updateBest();

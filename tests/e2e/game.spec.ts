@@ -1021,3 +1021,31 @@ test('短屏滚动长弹窗后关闭按钮仍可用，新弹窗从顶部开始',
     await expect(dialog).toBeHidden();
   }
 });
+
+test('主存档不可用时明确区分未知历史和零战绩，恢复后移除提示', async ({ page }): Promise<void> => {
+  await openGame(page);
+  await page.evaluate(async (): Promise<void> => {
+    const { defaultSave, updateSave } = await import('/src/storage.ts');
+    await updateSave(defaultSave(), save => { save.records.zen = { score: 80, combo: 2, rounds: 4 }; });
+  });
+  await page.addInitScript((): void => {
+    const open = IDBFactory.prototype.open;
+    IDBFactory.prototype.open = (): never => { throw new DOMException('Denied', 'SecurityError'); };
+    Object.assign(window, { restoreDatabase: (): void => { IDBFactory.prototype.open = open; } });
+  });
+  await page.reload();
+  await page.locator('#records').click();
+  await expect(page.locator('.storage-warning')).toContainText('存档失败');
+  await expect(page.locator('#dialog')).toContainText('暂时无法确认历史战绩');
+  await expect(page.locator('.record-table td').first()).toHaveText('—');
+  await page.locator('[data-close]').click();
+  await page.locator('#settings').click();
+  await page.getByText('果汁特效', { exact: true }).click();
+  await expect(page.locator('.storage-warning')).toBeInViewport();
+  await page.evaluate((): void => (window as Window & { restoreDatabase: () => void }).restoreDatabase());
+  await page.locator('[data-close]').click();
+  await page.locator('#records').click();
+  await expect(page.locator('.record-table tbody tr').last().locator('td')).toHaveText(['80', '2', '4']);
+  await expect(page.locator('.storage-warning')).toBeHidden();
+  await expect(page.locator('.record-table td').first()).toHaveText('0');
+});
