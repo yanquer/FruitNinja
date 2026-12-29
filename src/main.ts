@@ -106,8 +106,15 @@ const canvas = element<HTMLCanvasElement>('#game');
 const dialog = element<HTMLDialogElement>('#dialog');
 export const game = new GameEngine(canvas, save.settings, { update: updateHud, end: showResult, pause: showPause });
 app.inert = true;
+const startup = document.createElement('div');
+startup.id = 'startup'; startup.setAttribute('role', 'status');
+startup.innerHTML = '<strong>果切道场</strong>正在读取本机存档…';
+app.before(startup);
 // 启动时通过事务读取新存档或迁移旧版 localStorage，完成后才开放操作。
-void persist((): void => {}).finally((): void => { selectedLevel = recommendedLevel(save.journey); selectedChapter = selectedLevel.chapter; renderJourney(); bindEvents(); app.inert = false; });
+void persist((): void => {}).finally((): void => {
+  selectedLevel = recommendedLevel(save.journey); selectedChapter = selectedLevel.chapter;
+  renderJourney(); bindEvents(); app.inert = false; startup.remove();
+});
 
 /** 安全获取本模块已创建的必需元素。 */
 function element<T extends HTMLElement = HTMLElement>(selector: string): T {

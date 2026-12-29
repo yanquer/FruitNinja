@@ -18,6 +18,9 @@ svg { width: 22px; height: 22px; flex-shrink: 0; }
 ::-webkit-scrollbar { width: 6px; }
 ::-webkit-scrollbar-thumb { background: #70896b; border-radius: 6px; }
 [hidden] { display: none !important; }
+#startup { position: fixed; inset: 0; z-index: 3; display: grid; place-content: center; justify-items: center; gap: 16px; color: var(--accent); font-size: 13px; letter-spacing: 2px; }
+#startup strong { font: 400 clamp(40px, 9vmin, 80px) Dojo, serif; color: var(--ink); }
+#app[inert] .topbar, #app[inert] .menu { visibility: hidden; }
 .dojo { height: 100svh; height: 100dvh; position: relative; overflow: hidden; isolation: isolate; }
 #game { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; outline: none; }
 .topbar {

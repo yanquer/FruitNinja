@@ -178,8 +178,15 @@ test('数据库打开挂起时仍能开局，恢复后只保存一次本局成�
       return original.apply(this, args);
     };
   });
-  const errors = await openGame(page);
+  const errors: string[] = [];
+  page.on('pageerror', (error: Error): void => { errors.push(error.message); });
+  await page.goto('/');
+  await expect(page.locator('#startup')).toContainText('正在读取本机存档');
+  await expect(page.locator('#journey-progress')).toBeHidden();
   await expect(page.locator('#app')).not.toHaveAttribute('inert', '', { timeout: 7000 });
+  await expect(page.locator('#startup')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: '果切道场' })).toBeVisible();
+  await page.getByRole('button', { name: '自由切果', exact: true }).click();
   await expect(page.locator('#toast')).toContainText('无法保存');
   await page.getByText('街机模式', { exact: true }).click(); await page.getByRole('button', { name: '开始游戏' }).click();
   await page.evaluate(async (): Promise<void> => {
