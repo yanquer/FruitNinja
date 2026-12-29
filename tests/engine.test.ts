@@ -106,6 +106,13 @@ describe('引擎真实时间', (): void => {
     }
     expect(releases).toBe(25);
   });
+  it.each([[3, 13], [9, 20], [1, 11]])('第 %i 号配置只预告能在结束前抛出的 %i 波', (index, waves): void => {
+    const level = LEVELS[index];
+    engine.start('arcade', level);
+    for (let frame = 0; frame < level.seconds * 60 - 1; frame++) probe.update(1 / 60);
+    expect(engine.waveStatus).toBe(`第 ${waves} 波`);
+    expect(probe.waveIndex).toBe(waves);
+  });
   it('真实切割特殊果触发双倍，特殊果自身计分只发生一次', (): void => {
     engine.start('arcade'); probe.fruits = [{ ...fruit(1, 100), power: 'double' }];
     probe.strokes.set(1, { point: { x: 50, y: 200 }, count: 0, lastHit: 0 });

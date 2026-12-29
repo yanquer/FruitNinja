@@ -13,6 +13,7 @@ interface Half extends Fruit { side: number; life: number }
 interface Trail extends Point { life: number; pointer: number }
 // 仅抵消秒数反复相减的浮点尾差，避免整整迟一个物理子步。
 const clockEpsilon = 1e-10;
+const waveLead = 0.5;
 const comboFont = '600 26px "PingFang SC", sans-serif';
 interface Label extends Point { text: string; life: number; color: string }
 interface Stroke { point: Point; count: number; lastHit: number }
@@ -278,7 +279,7 @@ export class GameEngine {
     const wave = levelWave(level, index);
     // 狂热期间未预警的炸弹不能在出场前临时加入。预告后开启狂热仍由出场检查拦截。
     const overrun = Math.min(0, this.spawnIn);
-    this.waveCue = { ...wave, bomb: wave.bomb && this.session.effects.frenzy <= 0, index, delay: 0.5 + overrun };
+    this.waveCue = { ...wave, bomb: wave.bomb && this.session.effects.frenzy <= 0, index, delay: waveLead + overrun };
     this.spawnIn = overrun + (this.session.effects.frenzy > 0 ? 1.05 : level.interval) + (index % 4 === 3 ? 0.8 : 0);
   }
 
@@ -318,19 +319,22 @@ export class GameEngine {
     let remaining = Math.min(delta, 0.12);
     while (remaining > 0 && this.session.phase === 'playing') {
       const step = Math.min(remaining, 1 / 120);
-      this.updatePhysics(step); remaining -= step;
+      remaining -= step; this.updatePhysics(step, remaining);
     }
   }
 
   /** 用固定上限子步推进物理与效果，缓速只作用于场景运动。 */
-  private updatePhysics(delta: number): void {
+  private updatePhysics(delta: number, frameRemaining: number): void {
     if (this.waveCue) {
       this.waveCue.delay -= delta;
       if (this.waveCue.delay <= clockEpsilon) { this.releaseWave(this.waveCue); this.waveCue = undefined; }
     }
     this.spawnIn -= delta;
     if (this.spawnIn <= clockEpsilon) {
-      if (this.fruits.length < 20) this.spawn();
+      // 规则时钟已推进到帧末，按子步内的实际预告时刻判断能否在收刀前抛出。
+      if (this.session.level && this.session.remaining + frameRemaining - this.spawnIn <= waveLead + clockEpsilon) {
+        this.spawnIn = Infinity;
+      } else if (this.fruits.length < 20) this.spawn();
       else this.spawnIn = 0; // 满场等待不计入下一波的计时余量。
     }
     if (this.session.effects.freeze > 0) delta *= 0.55;
