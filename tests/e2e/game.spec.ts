@@ -124,6 +124,21 @@ test('切换游玩方式后，迟到的战绩不遮挡修行路线', async ({ pa
   await expect(page.getByRole('table', { name: '自由切果' })).toBeVisible();
 });
 
+test('战绩读取期间选择章节、关卡或自由模式，迟到弹窗不抢占当前选择', async ({ page }): Promise<void> => {
+  await openGame(page);
+  for (const selector of ['[data-mode="zen"]', '[data-chapter="1"]', '[data-level="valley-3"]']) {
+    if (selector.startsWith('[data-chapter')) await page.locator('#nav-journey').click();
+    await delayNextSave(page);
+    await page.locator('#records').click();
+    await page.locator(selector).click();
+    await releaseSave(page);
+    await expect(page.locator('#dialog')).toBeHidden();
+  }
+  await expect(page.locator('[data-level="valley-3"]')).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('#records').click();
+  await expect(page.getByRole('table', { name: '自由切果' })).toBeVisible();
+});
+
 test('迟到的战绩读取不替换用户随后打开的设置', async ({ page }): Promise<void> => {
   await openGame(page); await expect(page.locator('#app')).toHaveAttribute('aria-busy', 'false');
   await delayNextSave(page); await page.getByRole('button', { name: /我的战绩/ }).click();

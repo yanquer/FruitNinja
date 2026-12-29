@@ -162,6 +162,7 @@ function renderJourney(): void {
   }).join('');
   document.querySelectorAll<HTMLButtonElement>('[data-level]').forEach((button: HTMLButtonElement): void => {
     button.addEventListener('click', (): void => {
+      viewRevision++;
       selectedLevel = findLevel(button.dataset.level)!;
       document.querySelectorAll('[data-level]').forEach((node: Element): void => node.setAttribute('aria-pressed', String((node as HTMLElement).dataset.level === selectedLevel.id)));
       renderLevelDetail(); game.audio.unlock(); game.audio.tick();
@@ -318,7 +319,7 @@ function bindEvents(): void {
   element('#nav-journey').addEventListener('click', (): void => switchMenu('journey'));
   element('#nav-free').addEventListener('click', (): void => switchMenu('free'));
   document.querySelectorAll<HTMLButtonElement>('button[data-chapter]').forEach((button: HTMLButtonElement): void => {
-    button.addEventListener('click', (): void => { selectedChapter = Number(button.dataset.chapter); selectedLevel = LEVELS.find((level: Level): boolean => level.chapter === selectedChapter && levelUnlocked(level, save.journey) && !save.journey[level.id]?.stars) ?? LEVELS[selectedChapter * 4]; renderJourney(); });
+    button.addEventListener('click', (): void => { viewRevision++; selectedChapter = Number(button.dataset.chapter); selectedLevel = LEVELS.find((level: Level): boolean => level.chapter === selectedChapter && levelUnlocked(level, save.journey) && !save.journey[level.id]?.stars) ?? LEVELS[selectedChapter * 4]; renderJourney(); });
   });
   element('#pause').addEventListener('click', (): void => { game.pause(); showPause(); });
   element('#settings').addEventListener('click', showSettings);
@@ -337,6 +338,7 @@ function bindEvents(): void {
   });
   document.querySelectorAll<HTMLInputElement>('input[name="mode"]').forEach((input: HTMLInputElement): void => {
     input.addEventListener('change', (): void => {
+      viewRevision++;
       selectedMode = input.value as Mode; element('#mode-description').textContent = MODES[selectedMode].description; updateBest();
     });
   });
