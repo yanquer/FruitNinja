@@ -92,7 +92,16 @@ app.innerHTML = `
       <progress id="time-progress" class="time-progress" aria-label="本局剩余时间" max="60" value="60" hidden></progress>
       <div id="power-status" class="power-status" aria-label="生效中的道具"></div>
     </section>
-    <div id="level-ready" class="level-ready" role="status" hidden><small id="ready-chapter"></small><h2 id="ready-name"></h2><p id="ready-goal"></p><strong id="ready-number">3</strong><span>准备出刀</span></div>
+    <div id="level-ready" class="level-ready" role="status" hidden>
+      <div id="first-cut">
+        <canvas id="cut-example" width="560" height="260" aria-hidden="true"></canvas>
+        <span class="desktop-hint">按住鼠标左键，划过水果</span><span class="touch-hint">用手指划过水果</span>
+      </div>
+      <div class="ready-brief">
+        <small id="ready-chapter"></small><h2 id="ready-name"></h2><p id="ready-goal"></p>
+        <strong id="ready-number">3</strong><span id="ready-tip"></span>
+      </div>
+    </div>
     <div id="resume-countdown" class="resume-countdown" role="status" hidden><span>准备出刀</span><strong id="resume-number">3</strong><small>水果与计时仍然暂停</small></div>
     <dialog id="dialog" aria-labelledby="dialog-title"><div id="dialog-content"></div></dialog>
     <div id="toast" class="toast" role="status" hidden></div>
@@ -253,6 +262,13 @@ function cancelLevelReady(): void {
 /** 关卡开场先展示目标并冻结计时，三秒后才接受切割输入。 */
 function beginLevelReady(level: Level): void {
   game.pause();
+  const first = level === LEVELS[0];
+  element('#first-cut').hidden = !first;
+  if (first) {
+    const blade = BLADES.find(item => item.id === save.settings.blade) ?? BLADES[0];
+    paintBladePreview(element<HTMLCanvasElement>('#cut-example'), blade, save.settings.art, true);
+  }
+  element('#ready-tip').textContent = first ? '准备出刀' : level.hint;
   element('#ready-chapter').textContent = CHAPTERS[level.chapter].name;
   element('#ready-name').textContent = level.name; element('#ready-goal').textContent = levelGoal(level);
   element('#ready-number').textContent = '3'; element('#level-ready').hidden = false;

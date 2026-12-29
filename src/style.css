@@ -754,12 +754,18 @@ dialog[data-kind="result"] #return { grid-area: return; margin: 0; min-height: 4
 #level-objectives > .goal-met { color: var(--accent); }
 #level-objectives > .bomb-counter { color: #edaf96; }
 #wave-status { display: block; color: var(--muted); font-size: 10px; margin-top: 10px; }
-.level-ready { position: absolute; inset: 0; z-index: 3; background: #102622e0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
-.level-ready > small { color: var(--accent); letter-spacing: 5px; font-size: 12px; }
-.level-ready h2 { font-family: Dojo, serif; font-size: 56px; font-weight: 400; margin: 18px 0 12px; }
-.level-ready p { color: var(--muted); font-size: 13px; margin: 0; }
-.level-ready > strong { color: var(--accent); font-size: 80px; font-weight: 400; margin-top: 20px; line-height: 1.1; }
-.level-ready > span { color: var(--muted); font-size: 11px; margin-top: 10px; letter-spacing: 3px; }
+.level-ready {
+  position: absolute; inset: 0; z-index: 3; background: #102622ed; display: flex;
+  align-items: center; justify-content: center; gap: clamp(24px, 6vw, 96px); pointer-events: none;
+}
+#first-cut { text-align: center; color: var(--ink); font-size: clamp(14px, 2vw, 19px); }
+#cut-example { display: block; width: min(44vw, 420px); margin: 0 auto 12px; }
+.ready-brief { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.ready-brief > small { color: var(--accent); letter-spacing: 5px; font-size: 12px; }
+.ready-brief h2 { font-family: Dojo, serif; font-size: 56px; font-weight: 400; margin: 18px 0 12px; }
+.ready-brief p { color: var(--ink); font-size: 15px; margin: 0; }
+.ready-brief > strong { color: var(--accent); font-size: 80px; font-weight: 400; margin-top: 20px; line-height: 1.1; }
+#ready-tip { color: var(--muted); font-size: 14px; margin-top: 10px; line-height: 1.6; max-width: 85vw; text-wrap: balance; }
 .is-journey .score-block { grid-template-columns: auto; }
 dialog[data-kind="level-result"] { width: min(700px, calc(100% - 32px)); }
 .level-result-body { display: grid; grid-template-columns: 1fr 1.2fr; gap: 32px; align-items: center; margin: 12px 0 24px; }
@@ -823,8 +829,8 @@ dialog[data-kind="level-result"] .result-unlocks { display: flex; flex-wrap: wra
   .level-launch .start-button { height: 44px; width: 188px; gap: 14px; }
   .level-launch .start-button span { font-size: 15px; }
   .level-launch > span { font-size: 9px; }
-  .level-ready h2 { font-size: 40px; margin-top: 10px; }
-  .level-ready > strong { font-size: 60px; margin-top: 10px; }
+  .ready-brief h2 { font-size: 40px; margin-top: 10px; }
+  .ready-brief > strong { font-size: 60px; margin-top: 10px; }
   .level-result-body { gap: 24px; margin: 6px 0 12px; }
   .level-result-score { gap: 12px; }
   .level-result-score > strong { font-size: 44px; }

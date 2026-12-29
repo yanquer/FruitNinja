@@ -840,6 +840,9 @@ test('关卡使用真实指针切果，局内目标更新且暂停冻结波次',
   const errors = await openGameWithFrameClock(page); await page.getByRole('button', { name: '修行之路', exact: true }).click();
   await page.getByRole('button', { name: '开始修行', exact: true }).click();
   await expect(page.locator('#level-ready')).toBeVisible();
+  const coarse = await page.evaluate(() => matchMedia('(pointer: coarse)').matches);
+  await expect(page.locator('#cut-example')).toBeInViewport();
+  await expect(page.locator(coarse ? '#first-cut .touch-hint' : '#first-cut .desktop-hint')).toBeVisible();
   await page.clock.fastForward(3000);
   await expect(page.locator('#level-ready')).toBeHidden(); await expect(page.locator('#level-hud-name')).toHaveText('竹庭 · 第一刀');
   await expect(page.locator('#level-objectives')).not.toContainText('触雷');
@@ -873,6 +876,8 @@ test('关卡通关保存星级、开放下一关并与自由模式战绩独立',
   await expect(page.locator('.result-unlocks')).toContainText('初入道场');
   await page.getByRole('button', { name: '下一关', exact: true }).click();
   await expect(page.locator('#ready-name')).toHaveText('连成一线');
+  await expect(page.locator('#first-cut')).toBeHidden();
+  await expect(page.locator('#ready-tip')).toContainText('一次划过');
   await page.reload(); await expect(page.locator('#journey-progress')).toHaveText('1 / 12');
   await expect(page.locator('[data-level="bamboo-2"]')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#best-preview')).toHaveText('本关未挑战');
