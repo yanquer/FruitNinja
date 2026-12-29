@@ -381,6 +381,27 @@ test('计时结束显示结算并且只保存一次战绩', async ({ page }): Pr
   await page.getByRole('button', { name: /我的战绩/ }).click(); await expect(page.getByRole('row').filter({ hasText: '街机模式' }).locator('td').last()).toHaveText('1');
 });
 
+test('启动读取存档期间到达的安装请求保留至用户操作', async ({ page }): Promise<void> => {
+  await page.addInitScript((): void => {
+    const open = IDBFactory.prototype.open;
+    IDBFactory.prototype.open = function (...args: Parameters<IDBFactory['open']>): IDBOpenDBRequest {
+      IDBFactory.prototype.open = open;
+      window.dispatchEvent(Object.assign(new Event('beforeinstallprompt', { cancelable: true }), {
+        prompt: async (): Promise<void> => { document.body.dataset.prompted = 'yes'; },
+        userChoice: Promise.resolve({ outcome: 'dismissed' }),
+      }));
+      return open.apply(this, args);
+    };
+  });
+  await openGame(page);
+  await expect(page.locator('body')).not.toHaveAttribute('data-prompted', 'yes');
+  await page.locator('#install').click();
+  await expect(page.locator('body')).toHaveAttribute('data-prompted', 'yes');
+  await expect(page.locator('#dialog')).toBeHidden();
+  await page.locator('#install').click();
+  await expect(page.locator('#dialog')).toContainText('添加到主屏幕');
+});
+
 test('安装请求仅使用一次，失败后回到手动说明', async ({ page }): Promise<void> => {
   const errors = await openGame(page);
   const attempts = await page.evaluate(async (): Promise<number> => {

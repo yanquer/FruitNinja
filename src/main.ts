@@ -112,6 +112,9 @@ const startup = document.createElement('div');
 startup.id = 'startup'; startup.setAttribute('role', 'status');
 startup.innerHTML = '<strong>果切道场</strong>正在读取本机存档…';
 app.before(startup);
+// 浏览器可能在存档读取期间发出一次性安装事件，先接收再等待用户点击。
+window.addEventListener('beforeinstallprompt', (event: Event): void => { event.preventDefault(); installPrompt = event as InstallPrompt; });
+window.addEventListener('appinstalled', (): void => { installPrompt = null; toast('已安装，随时可以开局。'); });
 // 启动时通过事务读取新存档或迁移旧版 localStorage，完成后才开放操作。
 void persist((): void => {}).finally((): void => {
   selectedLevel = recommendedLevel(save.journey); selectedChapter = selectedLevel.chapter;
@@ -367,8 +370,6 @@ function bindEvents(): void {
     if (game.session.phase === 'playing' && !dialog.open) { event.preventDefault(); game.pause(); showPause(); }
     else if (game.session.phase === 'paused' && modalKind === 'pause' && event.code === 'Space' && event.target === dialog) { event.preventDefault(); closeDialog(); }
   });
-  window.addEventListener('beforeinstallprompt', (event: Event): void => { event.preventDefault(); installPrompt = event as InstallPrompt; });
-  window.addEventListener('appinstalled', (): void => { installPrompt = null; toast('已安装，随时可以开局。'); });
   window.addEventListener('blur', interruptResume);
   document.addEventListener('visibilitychange', (): void => { if (document.hidden) interruptResume(); });
 }
