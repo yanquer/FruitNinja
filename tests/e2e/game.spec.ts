@@ -688,32 +688,36 @@ test('前关记录缺失时仍能重玩已通关的关卡', async ({ page }): Pr
   await expect(page.locator('#ready-name')).toHaveText('连成一线');
 });
 
-for (const complete of [false, true]) {
-  test(`末关结算按实际星级判断全部通关，前十一关完整=${complete}`, async ({ page }): Promise<void> => {
+for (const progress of [0, 1, 3]) {
+  const complete = progress > 0;
+  test(`末关结算按实际星级判断全部通关，前十一关星级=${progress}`, async ({ page }): Promise<void> => {
     await page.goto('/');
     await expect(page.locator('#app')).not.toHaveAttribute('inert', '');
-    await page.evaluate(async (all: boolean): Promise<void> => {
+    await page.evaluate(async (stars: number): Promise<void> => {
       const { updateSave, defaultSave } = await import('/src/storage.ts');
       const { LEVELS } = await import('/src/game/levels.ts');
       await updateSave(defaultSave(), (save: ReturnType<typeof defaultSave>): void => {
         for (const level of LEVELS.slice(0, -1)) {
-          save.journey[level.id] = { stars: all || level.id === 'moon-3' ? 1 : 0, score: 800, combo: 5, attempts: 1 };
+          save.journey[level.id] = { stars: stars || (level.id === 'moon-3' ? 1 : 0), score: stars === 3 ? 1600 : 800, combo: 5, attempts: 1 };
         }
       });
-    }, complete);
+    }, progress);
     await page.reload();
     await expect(page.locator('#journey-progress')).toHaveText(complete ? '11 / 12' : '1 / 12');
     await page.locator('[data-chapter="2"]').click();
     await page.locator('[data-level="moon-4"]').click();
     await startJourney(page);
-    await page.evaluate(async (): Promise<void> => {
+    await page.evaluate(async (full: boolean): Promise<void> => {
       const { game } = await import(document.querySelector<HTMLScriptElement>('script[src*="/src/main.ts"]')!.src);
-      for (let index = 0; index < 60; index++) game.session.slice();
+      if (full) game.session.activate('double');
+      for (let index = 0; index < (full ? 90 : 60); index++) game.session.slice();
       game.session.combo(5); game.session.tick(45);
-    });
+    }, progress === 3);
     await expect(page.locator('#journey-progress')).toHaveText(complete ? '12 / 12' : '2 / 12');
     await expect(page.locator('#dialog-title')).toHaveText(complete ? '十二关，出师。' : '这一程，过关。');
     await expect(page.locator('.objective-result')).toContainText('触雷次数');
+    if (progress === 3) await expect(page.locator('.result-unlocks')).toContainText('36 颗星已集齐');
+    if (progress === 1) await expect(page.locator('.result-unlocks')).toContainText('收集更多星星');
     await expect(page.locator('.result-unlocks')).toContainText(complete ? '全部关卡已通过' : '每一次出刀');
   });
 }

@@ -253,7 +253,9 @@ function showLevelResult(result: GameResult, unlocked: Achievement[], newBlades:
     unlocked.length ? `<span>${icon('trophy')}成就达成 · ${unlocked.map((item): string => item.name).join('、')}</span>` : '',
     newBlades.length ? `<span>${icon('blade')}新刀刃解锁 · ${newBlades.join('、')}</span>` : '',
   ].join('');
-  const reward = rewards || (graduated ? '全部关卡已通过，可以重玩收集更多星星。' : '每一次出刀，都算练习。');
+  const fullStars = graduated && LEVELS.every((item): boolean => save.journey[item.id]?.stars === 3);
+  const reward = rewards || (fullStars ? '全部关卡已通过，36 颗星已集齐！'
+    : graduated ? '全部关卡已通过，可以重玩收集更多星星。' : '每一次出刀，都算练习。');
   openDialog('level-result', `
     ${dialogHeader(title)}
     <p class="dialog-description">${level.name} · ${result.reason}${saved ? '' : ' · 保存失败，进度暂存于当前会话'}</p>
