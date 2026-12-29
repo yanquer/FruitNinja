@@ -446,7 +446,7 @@ function updateHud(session: Session): void {
     remainingLabel = `剩余 ${Math.ceil(session.remaining)} 秒`;
   }
   if (limit.getAttribute('aria-label') !== remainingLabel) limit.setAttribute('aria-label', remainingLabel);
-  element('#game-tip').toggleAttribute('hidden', Boolean(session.level) || session.elapsed > 3);
+  element('#game-tip').toggleAttribute('hidden', Boolean(session.level) || session.misses > 0 || session.elapsed > 3);
   hudText(element('#game-tip'), session.mode === 'arcade' ? '切开彩环特殊果，触发缓速、双倍或狂热' : '划过水果，开始你的刀锋练习');
   const progress = element<HTMLProgressElement>('#time-progress');
   progress.toggleAttribute('hidden', !session.duration);

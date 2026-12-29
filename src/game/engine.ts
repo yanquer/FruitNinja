@@ -16,7 +16,7 @@ const clockEpsilon = 1e-10;
 const waveLead = 0.5;
 const hitRadiusScale = 0.88;
 const comboFont = '600 26px "PingFang SC", sans-serif';
-interface Label extends Point { text: string; life: number; color: string }
+interface Label extends Point { text: string; life: number; color: string; miss?: boolean }
 interface Stroke { point: Point; count: number; lastHit: number }
 interface WaveCue { delay: number; index: number; formation: Formation; count: number; bomb: boolean; power?: PowerUp }
 export interface EngineCallbacks { update: (session: Session) => void; end: (result: GameResult) => void; pause: () => void }
@@ -369,7 +369,12 @@ export class GameEngine {
         if (fruit.kind !== 'bomb') {
           if (!this.session.level && this.session.mode === 'classic' && this.session.misses === 2) this.settleStrokes();
           this.session.miss();
-          if (this.session.mode === 'classic' && !this.session.level) this.addLabel({ x: Math.max(50, Math.min(this.width - 50, fruit.x)), y: this.height - 65, text: '漏果', life: 0.8, color: '#ffad98' });
+          if (this.session.mode === 'classic' && !this.session.level) {
+            this.labels = this.labels.filter(label => !label.miss);
+            this.addLabel({ x: Math.max(62, Math.min(this.width - 62, fruit.x)), y: this.height - 38,
+              text: `漏果 ${this.session.misses}/3`, miss: true, life: 0.8, color: '#ffad98' });
+            if (this.session.phase === 'over') break;
+          }
         }
       }
     }

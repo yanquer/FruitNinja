@@ -218,6 +218,16 @@ describe('连斩跨状态结算', (): void => {
     expect(engine.session.result()).toMatchObject({ score: 45, sliced: 3, combo: 3 });
     probe.endStroke(1); expect(engine.session.score).toBe(45);
   });
+  it('经典同波连续漏果只显示最新计数，第三次后不再叠加', (): void => {
+    engine.start('classic');
+    probe.fruits = [1, 2].map(id => ({ ...fruit(id, 200, 'kiwi', 680), vy: 20 }));
+    probe.update(0.01);
+    expect(probe.labels.map(label => label.text)).toEqual(['漏果 2/3']);
+    probe.fruits = [3, 4].map(id => ({ ...fruit(id, 300, 'kiwi', 680), vy: 20 }));
+    probe.update(0.01);
+    expect(probe.labels.map(label => label.text)).toEqual(['漏果 3/3']);
+    expect(engine.session.phase).toBe('over');
+  });
   it('第三次漏果结算前保留已取得的连斩', (): void => {
     engine.start('classic'); engine.session.miss(); engine.session.miss(); pendingCombo();
     probe.fruits = [{ ...fruit(4, 300, 'orange', 700), vy: 100 }]; probe.update(0.01);
