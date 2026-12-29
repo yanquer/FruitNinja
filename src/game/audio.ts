@@ -2,7 +2,20 @@
 /** 管理只在用户操作后启动的音频上下文。 */
 export class GameAudio {
   private context: AudioContext | null = null;
-  enabled = true;
+  private active = true;
+
+  get enabled(): boolean { return this.active; }
+
+  /** 静音时结束正在播放的音效，并立即解除引用，允许快速重新开启。 */
+  set enabled(value: boolean) {
+    this.active = value;
+    if (value || !this.context) return;
+    const context = this.context;
+    this.context = null;
+    if (context.state !== 'closed') {
+      void context.close().catch((error: unknown): void => { console.warn('[audio] Unable to close audio context.', error); });
+    }
+  }
 
   /** 解锁音频；不支持音频的浏览器静默降级。 */
   unlock(): void {

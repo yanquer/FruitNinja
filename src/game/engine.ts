@@ -118,7 +118,7 @@ export class GameEngine {
   /** 提供波次状态给 HUD，暂停时保留同一个预告。 */
   get waveStatus(): string { return this.waveCue ? '下一波即将抛出' : `第 ${Math.max(1, this.waveIndex)} 波`; }
   /** 释放本实例的画布观察、输入事件与动画循环。 */
-  destroy(): void { this.artRequest++; cancelAnimationFrame(this.frameId); this.abort.abort(); this.observer.disconnect(); }
+  destroy(): void { this.artRequest++; cancelAnimationFrame(this.frameId); this.abort.abort(); this.observer.disconnect(); this.audio.enabled = false; }
 
   /** 完整加载后原子切换美术；忽略过期请求，不触碰对局或碰撞状态。 */
   async setArtStyle(style: ArtStyle): Promise<boolean> {

@@ -383,3 +383,22 @@ describe('美术切换不影响对局', (): void => {
     expect(await pending).toBe(false); expect(vi.mocked(paintLandscape).mock.calls.length).toBe(calls);
   });
 });
+
+describe('音频生命周期', (): void => {
+  it('静音与销毁分别关闭当前音频上下文，重复操作不重复关闭', (): void => {
+    const close = vi.fn().mockResolvedValue(undefined);
+    const create = vi.fn(function () { return { state: 'running', close }; });
+    vi.stubGlobal('AudioContext', create);
+    engine.audio.enabled = true;
+    engine.audio.unlock(); engine.audio.unlock();
+    engine.audio.enabled = false;
+    engine.audio.unlock();
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(close).toHaveBeenCalledTimes(1);
+    engine.audio.enabled = true;
+    engine.audio.unlock();
+    engine.destroy(); engine.destroy();
+    expect(create).toHaveBeenCalledTimes(2);
+    expect(close).toHaveBeenCalledTimes(2);
+  });
+});
