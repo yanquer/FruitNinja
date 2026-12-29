@@ -625,10 +625,10 @@ async function showRecords(): Promise<void> {
     <p class="dialog-description">${played ? `你已切开 ${save.totalFruit} 枚水果。继续创造自己的纪录。` : '还没有战绩。第一份纪录，等你出鞘。'}</p>
     <table class="record-table">
       <caption>自由切果</caption>
-      <thead><tr><th>模式</th><th>最高分</th><th>最高连斩</th><th>局数</th></tr></thead>
+      <thead><tr><th>模式 · ${Object.keys(MODES).length} 种</th><th>最高分</th><th>最高连斩</th><th>局数</th></tr></thead>
       <tbody>${(Object.keys(MODES) as Mode[]).map((mode: Mode): string => `<tr><th>${MODES[mode].name}</th><td>${save.records[mode].score}</td><td>${save.records[mode].combo}</td><td>${save.records[mode].rounds}</td></tr>`).join('')}</tbody>
     </table>
-    ${journey.length ? `<table class="record-table journey-record-table"><caption>修行关卡</caption><thead><tr><th>关卡</th><th>最高星级</th><th>最高分</th><th>完成次数</th></tr></thead><tbody>${journeyRows}</tbody></table>` : ''}
+    ${journey.length ? `<table class="record-table journey-record-table"><caption>修行关卡</caption><thead><tr><th>关卡 · ${journey.length} 关</th><th>最高星级</th><th>最高分</th><th>完成次数</th></tr></thead><tbody>${journeyRows}</tbody></table>` : ''}
     <p class="storage-note">战绩仅保存在这台设备的当前浏览器中。</p>`);
 }
 

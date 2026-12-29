@@ -464,7 +464,14 @@ dialog[data-kind="result"] #return { grid-area: return; margin: 0; min-height: 4
 .record-table th:first-child {
   text-align: left;
 }
+/* 表头随各自表格滚动，在弹窗标题下方交替显示。 */
+.record-table thead {
+  position: sticky;
+  top: 65px; /* 44px 关闭按钮 + 20px 上下留白 + 1px 分隔线 */
+  background: var(--panel);
+}
 .record-table thead th {
+  padding-block: 10px;
   font-weight: 400;
   color: var(--muted);
   font-size: 10px;

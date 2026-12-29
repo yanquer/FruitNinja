@@ -760,6 +760,19 @@ for (const progress of [0, 1, 3]) {
     if (progress === 3) await expect(page.locator('.result-unlocks')).toContainText('36 颗星已集齐');
     if (progress === 1) await expect(page.locator('.result-unlocks')).toContainText('收集更多星星');
     await expect(page.locator('.result-unlocks')).toContainText(complete ? '全部关卡已通过' : '每一次出刀');
+    await page.locator('#return').click();
+    await page.setViewportSize({ width: 568, height: 320 });
+    await page.locator('#records').click();
+    const table = page.getByRole('table', { name: '修行关卡' });
+    // 零星也有结算记录，表格总数与通关数量分别核对。
+    await expect(table.locator('tbody tr')).toHaveCount(12);
+    await expect(table.locator('thead th').first()).toHaveText('关卡 · 12 关');
+    await page.locator('#dialog').evaluate(node => { node.scrollTop = node.scrollHeight; });
+    const title = await page.locator('.dialog-header').boundingBox();
+    const columns = await table.locator('thead').boundingBox();
+    const last = await table.locator('tbody tr').last().boundingBox();
+    expect(columns!.y).toBeGreaterThanOrEqual(title!.y + title!.height);
+    expect(columns!.y + columns!.height).toBeLessThanOrEqual(last!.y);
   });
 }
 
@@ -834,6 +847,7 @@ test('关卡通关保存星级、开放下一关并与自由模式战绩独立',
   await page.getByRole('button', { name: /我的战绩/ }).click();
   await expect(page.getByRole('row').filter({ hasText: '街机模式' }).locator('td').last()).toHaveText('0');
   await expect(page.getByRole('table', { name: '修行关卡' })).toContainText('第一刀');
+  await expect(page.locator('.journey-record-table thead th').first()).toHaveText('关卡 · 1 关');
   await expect(page.locator('#dialog')).toContainText('12 枚水果');
 });
 
