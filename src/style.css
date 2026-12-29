@@ -134,7 +134,11 @@ progress::-moz-progress-bar { background: var(--accent); }
 .power-chip { display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: #102a24ea; border-radius: 8px; font-size: 12px; }
 /* 为关卡底部的抛果预告留出独立空间，快捷键提示跟随暂停按钮。 */
 .is-journey .pause-hint { width: auto; bottom: auto; top: calc(max(20px, env(safe-area-inset-top)) + 52px); right: max(36px, env(safe-area-inset-right)); }
-.is-journey .power-status { bottom: max(58px, env(safe-area-inset-bottom)); }
+.is-journey .power-status {
+  inset: calc(max(20px, env(safe-area-inset-top)) + 74px) max(36px, env(safe-area-inset-right)) auto auto;
+  transform: none; flex-direction: column; align-items: flex-end; gap: 6px;
+}
+.is-journey .power-chip { padding: 4px 10px; line-height: 1.1; }
 .power-chip b { font-size: 18px; }
 .power-chip strong { font-variant-numeric: tabular-nums; font-weight: 500; }
 .resume-countdown { position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 12px; background: #102622b8; pointer-events: none; }
@@ -582,7 +586,12 @@ dialog[data-kind="result"] #return { grid-area: return; margin: 0; min-height: 4
   .mode-features b { font-size: 11px; }
   .power-status { bottom: max(14px, env(safe-area-inset-bottom)); gap: 6px; }
   .hud .pause-hint { width: auto; bottom: auto; top: calc(max(10px, env(safe-area-inset-top)) + 48px); right: max(22px, env(safe-area-inset-right)); }
+  .is-journey .power-status {
+    top: calc(max(10px, env(safe-area-inset-top)) + 66px); right: max(22px, env(safe-area-inset-right));
+    flex-direction: row;
+  }
   .is-journey .power-chip { padding: 2px 8px; }
+  .is-journey .power-chip b { font-size: 14px; }
   .power-chip { padding: 7px 10px; gap: 7px; font-size: 11px; }
   .bottom-actions { gap: 6px; }
   #achievement-count { display: none; }
@@ -897,6 +906,11 @@ dialog[data-kind="level-result"] .result-unlocks { display: flex; flex-wrap: wra
   .level-info svg { width: 18px; height: 18px; }
 }
 @media (max-height: 350px) and (orientation: landscape) {
+  .is-journey .power-status {
+    top: calc(max(10px, env(safe-area-inset-top)) + 51px);
+    right: calc(max(22px, env(safe-area-inset-right)) + 94px);
+  }
+  .is-journey .power-chip { padding: 1px 4px; gap: 4px; }
   .menu { padding-top: 58px; padding-bottom: 58px; }
   h1 { font-size: 46px; }
   .tagline { display: none; }
@@ -927,6 +941,8 @@ dialog[data-kind="level-result"] .result-unlocks { display: flex; flex-wrap: wra
   .level-launch .start-button { width: clamp(90px, 20vw, 116px); }
 }
 @media (max-height: 310px) and (orientation: landscape) {
+  .is-journey .level-hud { row-gap: 0; }
+  .is-journey .power-status { top: calc(max(10px, env(safe-area-inset-top)) + 45px); }
   .topbar { padding-top: max(4px, env(safe-area-inset-top)); }
   .menu-bottom { bottom: max(4px, env(safe-area-inset-bottom)); }
   .level-map { padding-block: 1px; }

@@ -959,3 +959,27 @@ test('Android 返回键优先处理对局和弹窗，主页交还系统', async 
   expect(await back()).toBe(false);
   await expect(page.locator('#resume')).toBeVisible();
 });
+
+test('修行道具计时避开果阵入口、目标与暂停提示', async ({ page }): Promise<void> => {
+  await openGame(page);
+  await page.locator('#start').click();
+  await page.evaluate(async (): Promise<void> => {
+    const { game } = await import(document.querySelector<HTMLScriptElement>('script[src*="/src/main.ts"]')!.src);
+    const { LEVELS } = await import('/src/game/levels.ts');
+    game.start('arcade', LEVELS[11]);
+    for (const power of game.session.level.powers) game.session.activate(power);
+    game.callbacks.update(game.session);
+    game.pause();
+  });
+  for (const [width, height] of [[915, 412], [568, 320], [480, 270], [1024, 521], [1024, 768]]) {
+    await page.setViewportSize({ width, height });
+    const powers = await page.locator('#power-status').boundingBox();
+    await expect(page.locator('.power-chip')).toHaveCount(3);
+    expect(powers!.y + powers!.height).toBeLessThan(height / 2);
+    for (const selector of ['#level-objectives', '#pause', '.pause-hint']) {
+      const other = await page.locator(selector).boundingBox();
+      if (other) expect(powers!.y >= other.y + other.height || powers!.x + powers!.width <= other.x ||
+        powers!.x >= other.x + other.width, selector + ' ' + width).toBe(true);
+    }
+  }
+});
