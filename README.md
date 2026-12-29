@@ -185,4 +185,4 @@ WebKit 的 `setOffline` 导航在当前 Playwright 环境返回 `WebKit encounte
 
 标题字体为 Ma Shan Zheng，来自 Google Fonts，以 SIL Open Font License 分发，已自托管字符子集。许可证见 [public/assets/FONT-LICENSE.txt](public/assets/FONT-LICENSE.txt)。正文使用系统中文字体。
 
-应用图标由 **Chrome 中的 ChatGPT 生图**生成，以鲜红西瓜、斜切刀光和深青背景表现切果动感。[生成原图](public/assets/icon-source.png)与[来源及完整提示词](public/assets/icon-source.png.json)随项目保存。运行 `node scripts/create-icons.mjs` 可统一生成 PWA 的 192／512 像素图标，以及 Android 各屏幕密度的普通、圆形和自适应图标。图像未预画圆角，自适应图标由系统裁切；游戏名称与视觉为本项目原创方案，不使用 Fruit Ninja 的官方标志或素材。
+应用图标由 **Chrome 中的 ChatGPT 生图**生成，以鲜红西瓜、斜切刀光和深青背景表现切果动感。[生成原图](scripts/icons/icon-source.png)与[来源及完整提示词](scripts/icons/icon-source.png.json)随项目保存。运行 `node scripts/create-icons.mjs` 可统一生成 PWA 的 192／512 像素图标，以及 Android 各屏幕密度的普通、圆形和自适应图标。图像未预画圆角，自适应图标由系统裁切；游戏名称与视觉为本项目原创方案，不使用 Fruit Ninja 的官方标志或素材。
