@@ -330,9 +330,7 @@ function showLevelResult(result: GameResult, unlocked: Achievement[], newBlades:
       <button class="secondary-action" id="return">${icon('route')}修行路线</button>
       <button class="primary-action" id="level-next">${icon(nextAvailable ? 'arrow' : 'retry')}${nextAvailable ? '下一关' : '再试此关'}</button>
     </div>`);
-  element('#return').addEventListener('click', (): void => {
-    selectedLevel = nextAvailable ? next : level; selectedChapter = selectedLevel.chapter; switchMenu('journey'); backToMenu();
-  });
+  element('#return').addEventListener('click', backToMenu);
   element('#level-next').addEventListener('click', (): void => {
     selectedLevel = nextAvailable ? next : level; selectedChapter = selectedLevel.chapter; activeLevel = selectedLevel; startGame();
   });

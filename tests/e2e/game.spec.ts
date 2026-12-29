@@ -945,6 +945,9 @@ test('关卡存储失败如实展示，原始错误可诊断且恢复后次数�
   await expect(page.locator('#dialog')).toContainText('保存失败，进度暂存于当前会话');
   expect(warnings.some((message: string): boolean => message.includes('Journey quota probe'))).toBe(true);
   await page.getByRole('button', { name: '修行路线', exact: true }).click();
+  await expect(page.locator('[data-level="bamboo-1"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#start-level')).toHaveText('再战此关');
+  await expect(page.locator('[data-level="bamboo-2"]')).toHaveAccessibleName(/0 星/);
   await page.getByRole('button', { name: /我的战绩/ }).click(); await expect(page.locator('#app')).toHaveAttribute('aria-busy', 'false');
   await page.reload(); await expect(page.locator('#journey-progress')).toHaveText('1 / 12');
   const attempts = await page.evaluate(async (): Promise<number> => {
