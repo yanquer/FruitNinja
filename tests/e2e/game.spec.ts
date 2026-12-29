@@ -774,6 +774,7 @@ test('关卡通关保存星级、开放下一关并与自由模式战绩独立',
   await expect(page.locator('.objective-result')).toContainText('漏掉水果');
   await expect(page.locator('.objective-result strong').last()).toHaveText('1 枚');
   await expect(page.locator('.result-unlocks')).toContainText('霜月');
+  await expect(page.locator('.result-unlocks')).toContainText('初入道场');
   await page.getByRole('button', { name: '下一关', exact: true }).click();
   await expect(page.locator('#ready-name')).toHaveText('连成一线');
   await page.reload(); await expect(page.locator('#journey-progress')).toHaveText('1 / 12');

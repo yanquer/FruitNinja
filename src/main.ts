@@ -249,9 +249,11 @@ function showLevelResult(result: GameResult, unlocked: Achievement[], newBlades:
   const nextAvailable = stars > 0 && next && levelUnlocked(next, save.journey);
   const graduated = stars > 0 && !next && LEVELS.every((item: Level): boolean => (save.journey[item.id]?.stars ?? 0) > 0);
   const title = stars ? graduated ? '十二关，出师。' : '这一程，过关。' : '再试一次，找准节奏。';
-  const reward = newBlades.length ? `新刀刃解锁 · ${newBlades.join('、')}`
-    : unlocked.length ? `成就达成 · ${unlocked.map((item: Achievement): string => item.name).join('、')}`
-      : graduated ? '全部关卡已通过，可以重玩收集更多星星。' : '每一次出刀，都算练习。';
+  const rewards = [
+    unlocked.length ? `<span>${icon('trophy')}成就达成 · ${unlocked.map((item): string => item.name).join('、')}</span>` : '',
+    newBlades.length ? `<span>${icon('blade')}新刀刃解锁 · ${newBlades.join('、')}</span>` : '',
+  ].join('');
+  const reward = rewards || (graduated ? '全部关卡已通过，可以重玩收集更多星星。' : '每一次出刀，都算练习。');
   openDialog('level-result', `
     ${dialogHeader(title)}
     <p class="dialog-description">${level.name} · ${result.reason}${saved ? '' : ' · 保存失败，进度暂存于当前会话'}</p>

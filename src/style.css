@@ -728,6 +728,9 @@ dialog[data-kind="level-result"] { width: min(700px, calc(100% - 32px)); }
 .level-result-review > p { font-size: 12px; line-height: 1.9; color: var(--ink); margin: 0 0 16px; }
 .objective-result { display: grid; grid-template-columns: 1fr auto; gap: 12px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 11px; color: var(--muted); }
 .objective-result strong { color: var(--ink); font-weight: 500; font-variant-numeric: tabular-nums; }
+dialog[data-kind="level-result"] .result-unlocks { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 24px; }
+.result-unlocks span { display: inline-flex; align-items: center; gap: 6px; }
+.result-unlocks svg { width: 16px; height: 16px; color: #eac384; }
 .level-result-actions { display: grid; grid-template-columns: 1fr 1.4fr; gap: 16px; }
 .level-result-actions button { min-height: 48px; }
 @media (max-width: 1100px), (max-height: 840px) {
