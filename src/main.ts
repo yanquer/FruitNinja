@@ -337,6 +337,9 @@ function bindEvents(): void {
   element('#achievements').addEventListener('click', (): void => { void showAchievements(); });
   element('#armory').addEventListener('click', (): void => { void showArmory(); });
   element('#help').addEventListener('click', showHelp);
+  const native = (window as Window & { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
+  const standalone = matchMedia('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone;
+  element('#install').hidden = Boolean(native?.isNativePlatform?.() || standalone);
   element('#install').addEventListener('click', (): void => { void installGame(); });
   element('#sound').addEventListener('click', (): void => {
     const enabled = !save.settings.sound; save.settings.sound = enabled; updateSound(); game.audio.unlock();

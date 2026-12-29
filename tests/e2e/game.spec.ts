@@ -381,6 +381,23 @@ test('计时结束显示结算并且只保存一次战绩', async ({ page }): Pr
   await page.getByRole('button', { name: /我的战绩/ }).click(); await expect(page.getByRole('row').filter({ hasText: '街机模式' }).locator('td').last()).toHaveText('1');
 });
 
+for (const environment of ['android', 'ios', 'pwa']) {
+  test(`${environment} 已安装环境隐藏重复安装入口并保留玩法`, async ({ page }): Promise<void> => {
+    await page.addInitScript((mode: string): void => {
+      if (mode === 'android') Object.assign(window, { Capacitor: { isNativePlatform: () => true } });
+      if (mode === 'ios') Object.defineProperty(navigator, 'standalone', { value: true });
+      if (mode === 'pwa') {
+        const match = window.matchMedia.bind(window);
+        window.matchMedia = (query: string) => match(query === '(display-mode: standalone)' ? 'all' : query);
+      }
+    }, environment);
+    await openGame(page);
+    await expect(page.locator('#install')).toBeHidden();
+    await page.locator('#help').click();
+    await expect(page.locator('.help-list')).toBeVisible();
+  });
+}
+
 test('启动读取存档期间到达的安装请求保留至用户操作', async ({ page }): Promise<void> => {
   await page.addInitScript((): void => {
     const open = IDBFactory.prototype.open;
