@@ -139,6 +139,22 @@ test('战绩读取期间选择章节、关卡或自由模式，迟到弹窗不�
   await expect(page.getByRole('table', { name: '自由切果' })).toBeVisible();
 });
 
+test('异步存档刷新路线时保留键盘正在操作的关卡', async ({ page, browserName }): Promise<void> => {
+  await page.goto('/');
+  await page.locator('#start-level').waitFor();
+  await delayNextSave(page);
+  await page.locator('#sound').click();
+  const level = page.locator('[data-level="bamboo-2"]');
+  await level.focus();
+  await page.keyboard.press('Enter');
+  await releaseSave(page);
+  await expect(level).toBeFocused();
+  await expect(level).toHaveAttribute('aria-pressed', 'true');
+  // WebKit 默认跳过按钮，Option + Tab 才遍历全部可聚焦元素。
+  await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
+  await expect(page.locator('[data-level="bamboo-3"]')).toBeFocused();
+});
+
 test('迟到的战绩读取不替换用户随后打开的设置', async ({ page }): Promise<void> => {
   await openGame(page); await expect(page.locator('#app')).toHaveAttribute('aria-busy', 'false');
   await delayNextSave(page); await page.getByRole('button', { name: /我的战绩/ }).click();

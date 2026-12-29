@@ -141,6 +141,9 @@ function switchMenu(view: 'journey' | 'free'): void {
 
 /** 绘制所选章节的四个关卡和真实星级，锁定关卡仍可查看具体目标。 */
 function renderJourney(): void {
+  const focused = document.activeElement as HTMLElement | null;
+  const focusedLevel = focused?.dataset.level;
+  const focusedAction = focused?.closest('#level-detail') ? focused.id : undefined;
   const chapter = CHAPTERS[selectedChapter];
   element('#chapter-title').textContent = chapter.name; element('#chapter-subtitle').textContent = chapter.subtitle;
   const levels = LEVELS.filter((level: Level): boolean => level.chapter === selectedChapter);
@@ -169,6 +172,9 @@ function renderJourney(): void {
     });
   });
   renderLevelDetail();
+  // 存档同步可能在键盘操作途中替换路线节点，仅恢复本次重建前仍在组内的焦点。
+  if (focusedLevel) document.querySelector<HTMLButtonElement>(`[data-level="${focusedLevel}"]`)?.focus({ preventScroll: true });
+  else if (focusedAction) document.getElementById(focusedAction)?.focus({ preventScroll: true });
 }
 
 /** 在开局前完整展示本关目标、风险、星级和历史最佳。 */
