@@ -153,7 +153,12 @@ export class GameEngine {
       else this.pointerUp(event);
       return;
     }
-    this.extendStroke(event);
+    if (!this.strokes.has(event.pointerId)) return;
+    // 高频输入可能被合并为一次移动，按原始轨迹判定，避免用直线切过转角。
+    const samples = event.getCoalescedEvents?.();
+    if (samples?.length) {
+      for (const sample of samples) this.extendStroke(sample);
+    } else this.extendStroke(event);
   }
   /** 正常抬手可能携带最后一段位移，取消和丢失捕获时不使用事件坐标。 */
   private pointerUp(event: PointerEvent): void {

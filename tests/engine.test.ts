@@ -188,6 +188,18 @@ describe('连斩跨状态结算', (): void => {
 });
 
 describe('多指刀光', (): void => {
+  it('合并的快速折线沿采样点切果，不穿过折线内侧的炸弹', (): void => {
+    engine.start('classic');
+    probe.fruits = [fruit(1, 150, 'apple', 100), fruit(2, 150, 'bomb'), fruit(3, 250)];
+    const pointer = { pointerId: 1, pointerType: 'touch' };
+    probe.canvas.dispatchEvent(Object.assign(new Event('pointerdown'), pointer, { clientX: 50, clientY: 200 }));
+    const turn = { ...pointer, clientX: 150, clientY: 100 };
+    const end = { ...pointer, clientX: 250, clientY: 200 };
+    probe.canvas.dispatchEvent(Object.assign(new Event('pointermove'), end, { getCoalescedEvents: () => [turn, end] }));
+    expect(engine.session.phase).toBe('playing');
+    expect(engine.session.score).toBe(20);
+    expect(probe.trails.map(({ x, y }) => [x, y])).toEqual([[50, 200], [150, 100], [250, 200]]);
+  });
   it.each(['pointerup', 'pointercancel', 'lostpointercapture'])('%s 仅正常抬手采纳末段坐标', (type: string): void => {
     engine.start('zen'); probe.fruits = [fruit(1, 100), fruit(2, 160), fruit(3, 220)];
     for (const [name, clientX] of [['pointerdown', 50], ['pointermove', 160], [type, 260], ['lostpointercapture', 0]] as const) {
