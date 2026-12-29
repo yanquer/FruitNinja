@@ -162,6 +162,9 @@ function renderJourney(): void {
       <button class="level-node ${unlocked ? 'is-open' : 'is-locked'}" data-level="${level.id}"
         aria-pressed="${selectedLevel.id === level.id}"
         aria-label="第 ${selectedChapter * 4 + index + 1} 关 ${level.name}，${unlocked ? `${stars} 星` : '待解锁'}">
+        ${index < levels.length - 1 ? `<svg aria-hidden="true" class="route-link${stars ? ' cleared' : ''}" viewBox="0 0 100 10" preserveAspectRatio="none">
+          <path d="M0 0 C45 0 55 10 100 10" vector-effect="non-scaling-stroke"/>
+        </svg>` : ''}
         <span class="node-orbit"><span class="node-number">${unlocked ? String(selectedChapter * 4 + index + 1).padStart(2, '0') : icon('lock')}</span></span>
         <strong>${level.name}</strong>
         <span class="node-stars" aria-hidden="true">${[1, 2, 3].map((star: number): string => `<i class="${star <= stars ? 'earned' : ''}">${icon('star')}</i>`).join('')}</span>

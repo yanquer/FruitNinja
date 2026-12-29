@@ -703,23 +703,31 @@ dialog[data-kind="result"] #return { grid-area: return; margin: 0; min-height: 4
 .chapter-heading p { color: var(--muted); margin: 0 0 8px; font-size: 11px; letter-spacing: 1px; }
 .chapter-heading h2 { font-family: Dojo, serif; font-size: 40px; font-weight: 400; margin: 0; color: var(--ink); }
 .chapter-heading > span { color: var(--chapter-accent); font-size: 11px; padding-bottom: 6px; font-variant-numeric: tabular-nums; }
-.level-map { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: center; gap: 12px; padding: 28px 0 32px; min-height: 190px; }
-.level-map::before { content: ""; position: absolute; inset: 65px 10% auto; height: 40px; border-block: 1px dashed #c5d6b540; border-radius: 50%; transform: rotate(-7deg); z-index: -1; }
-.level-node { display: flex; flex-direction: column; align-items: center; gap: 12px; min-width: 0; min-height: 128px; padding: 0; background: none; }
-.level-node:nth-child(even) { margin-top: 28px; }
-.node-orbit { display: grid; place-items: center; width: 70px; height: 70px; border: 1px solid #c5d6b538; border-radius: 50%; transition: border-color .18s, transform .18s; background: #19392dde; }
+.level-map { --orbit: 70px; --step: 14px; --route-gap: 12px; position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: center; gap: var(--route-gap); padding: 28px 0 32px; min-height: 190px; }
+.level-node { position: relative; display: flex; flex-direction: column; align-items: center; gap: 12px; min-width: 0; min-height: 128px; padding: 0; background: none; }
+/* 偶数节点的外边距由居中网格平分，圆心高差等于一个 step。 */
+.level-node:nth-child(even) { margin-top: calc(2 * var(--step)); }
+.route-link {
+  position: absolute; pointer-events: none; overflow: visible;
+  left: 50%; top: calc(var(--orbit) / 2);
+  width: calc(100% + var(--route-gap)); height: max(1px, var(--step));
+  fill: none; stroke: var(--chapter-accent); stroke-width: 1.5; stroke-dasharray: 3 6; stroke-linecap: round; opacity: .55;
+}
+.level-node:nth-child(even) .route-link { top: calc(var(--orbit) / 2 - var(--step)); transform: scaleY(-1); }
+.route-link.cleared { stroke-dasharray: none; opacity: .9; }
+.node-orbit { position: relative; display: grid; place-items: center; width: var(--orbit); height: var(--orbit); border: 1px solid #c5d6b538; border-radius: 50%; transition: border-color .18s, transform .18s; background: var(--panel); }
 .node-number { display: grid; place-items: center; border: 1px solid #c5d6b526; width: 56px; height: 56px; border-radius: 50%; color: var(--muted); font-size: 21px; font-variant-numeric: tabular-nums; }
 .node-number svg { width: 20px; height: 20px; }
 .level-node strong { font-size: 12px; font-weight: 500; color: var(--muted); white-space: nowrap; }
 .level-node[aria-pressed="true"] .node-orbit { border-color: var(--chapter-accent); transform: scale(1.08); }
 .level-node.is-open .node-number { background: var(--chapter-accent); border-color: transparent; color: #21362a; }
 .level-node[aria-pressed="true"] strong { color: var(--ink); }
-.level-node.is-locked .node-orbit { background: #10291fe0; }
+.level-node.is-locked .node-orbit { background: #10291f; }
 .level-node:hover .node-orbit { border-color: var(--chapter-accent); }
 .node-stars { display: flex; gap: 4px; margin-top: -5px; }
-.node-stars i { display: flex; color: #aebfaa55; }
+.node-stars i { display: flex; color: var(--muted); opacity: .58; }
 .node-stars svg { width: 12px; height: 12px; }
-.node-stars .earned, .result-stars .earned { color: #eac384; }
+.node-stars .earned, .result-stars .earned { opacity: 1; color: #eac384; }
 .node-stars .earned svg, .result-stars .earned svg { fill: currentColor; }
 .level-detail { border-top: 1px solid var(--line); padding-top: 22px; }
 .level-kicker { display: flex; gap: 16px; color: var(--chapter-accent); font-size: 10px; letter-spacing: 1px; }
@@ -777,8 +785,7 @@ dialog[data-kind="level-result"] .result-unlocks { display: flex; flex-wrap: wra
   .chapter-heading h2 { font-size: 34px; }
   .chapter-navigation { gap: 24px; }
   .chapter-navigation button { gap: 8px; }
-  .level-map { min-height: 158px; padding-top: 18px; padding-bottom: 20px; }
-  .node-orbit { width: 60px; height: 60px; }
+  .level-map { --orbit: 60px; min-height: 158px; padding-top: 18px; padding-bottom: 20px; }
   .node-number { width: 48px; height: 48px; font-size: 19px; }
   .level-node { min-height: 112px; gap: 10px; }
   .level-detail { padding-top: 16px; }
@@ -800,12 +807,9 @@ dialog[data-kind="level-result"] .result-unlocks { display: flex; flex-wrap: wra
   .chapter-heading { margin-top: 12px; }
   .chapter-heading p { display: none; }
   .chapter-heading h2 { font-size: 27px; }
-  .level-map { padding: 12px 0 14px; min-height: 108px; gap: 6px; }
-  .level-map::before { top: 42px; height: 24px; }
+  .level-map { --step: 8px; --orbit: 46px; padding: 12px 0 14px; min-height: 108px; --route-gap: 6px; }
   .level-node { gap: 7px; min-height: 82px; }
-  .level-node:nth-child(even) { margin-top: 16px; }
   .level-node strong { font-size: 10px; }
-  .node-orbit { width: 46px; height: 46px; }
   .node-number { width: 36px; height: 36px; font-size: 15px; }
   .node-number svg { width: 15px; }
   .node-stars { gap: 3px; margin-top: -2px; }
@@ -877,7 +881,6 @@ dialog[data-kind="level-result"] .result-unlocks { display: flex; flex-wrap: wra
   .star-requirements { gap: 4px 8px; font-size: 8px; }
   .level-launch .start-button { width: 152px; gap: 8px; }
   .level-brief h3 small { font-size: 9px; }
-  .level-map::before { inset-inline: 10%; }
   .level-node strong { font-size: 9px; }
   #records .record-value { display: none; }
   .bottom-actions { gap: 2px; }
@@ -910,12 +913,9 @@ dialog[data-kind="level-result"] .result-unlocks { display: flex; flex-wrap: wra
   .tagline { margin-top: 10px; }
   .journey-summary { margin-top: 10px; padding-top: 8px; }
   .equipment-button { margin-top: 10px; }
-  .level-map { min-height: 86px; padding: 8px 0; }
+  .level-map { --step: 4px; --orbit: 42px; min-height: 86px; padding: 8px 0; }
   .level-node { min-height: 70px; gap: 5px; }
-  .level-node:nth-child(even) { margin-top: 8px; }
-  .node-orbit { width: 42px; height: 42px; }
   .node-number { width: 34px; height: 34px; }
-  .level-map::before { top: 34px; }
   .level-detail { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; padding-top: 10px; }
   .level-kicker { flex-wrap: wrap; gap: 4px; }
   .level-kicker > span:first-child { display: none; }
@@ -959,8 +959,7 @@ dialog[data-kind="level-result"] .result-unlocks { display: flex; flex-wrap: wra
   .mode-description { margin: 6px 0; }
 }
 @media (max-height: 330px) and (orientation: landscape) {
-  .level-map { padding-block: 4px; min-height: 0; }
-  .level-node:nth-child(even) { margin-top: 0; }
+  .level-map { --step: 0px; padding-block: 4px; min-height: 0; }
   .level-detail { padding-top: 4px; }
   .level-launch .start-button { width: clamp(90px, 20vw, 116px); }
 }
@@ -969,7 +968,7 @@ dialog[data-kind="level-result"] .result-unlocks { display: flex; flex-wrap: wra
   .is-journey .power-status { top: calc(max(10px, env(safe-area-inset-top)) + 45px); }
   .topbar { padding-top: max(4px, env(safe-area-inset-top)); }
   .menu-bottom { bottom: max(4px, env(safe-area-inset-bottom)); }
-  .level-map { padding-block: 1px; }
+  .level-map { --orbit: 36px; padding-block: 1px; }
   .journey-summary > span:first-child { flex-basis: auto; }
   h1 { font-size: 36px; }
   .journey-summary { margin-top: 5px; padding-top: 4px; }
@@ -979,7 +978,6 @@ dialog[data-kind="level-result"] .result-unlocks { display: flex; flex-wrap: wra
   .mode-content { padding: 0; }
   .mode-description { margin: 4px 0; }
   .level-node { min-height: 0; gap: 2px; }
-  .node-orbit { width: 36px; height: 36px; }
   .node-number { width: 30px; height: 30px; }
   .level-brief h3 { margin-block: 2px; }
 }
