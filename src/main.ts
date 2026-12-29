@@ -128,6 +128,7 @@ function switchMenu(view: 'journey' | 'free'): void {
   element('#nav-free').setAttribute('aria-pressed', String(view === 'free'));
   game.audio.unlock(); game.audio.tick();
   if (view === 'journey') renderJourney();
+  else updateBestPreview();
 }
 
 /** 绘制所选章节的四个关卡和真实星级，锁定关卡仍可查看具体目标。 */
@@ -164,6 +165,7 @@ function renderJourney(): void {
 /** 在开局前完整展示本关目标、风险、星级和历史最佳。 */
 function renderLevelDetail(): void {
   const level = selectedLevel; const unlocked = levelUnlocked(level, save.journey); const record = save.journey[level.id];
+  updateBestPreview();
   const previous = LEVELS[LEVELS.indexOf(level) - 1];
   element('#level-detail').innerHTML = `
     <div class="level-brief">
@@ -677,9 +679,18 @@ function updateSound(): void {
   button.setAttribute('aria-pressed', String(save.settings.sound));
 }
 
+/** 底栏与当前关卡或自由模式保持相同的战绩口径。 */
+function updateBestPreview(): void {
+  const level = save.journey[selectedLevel.id];
+  const record = save.records[selectedMode];
+  element('#best-preview').textContent = menuView === 'journey'
+    ? level?.attempts ? `本关最佳 ${level.score} 分` : '本关未挑战'
+    : record.rounds ? `${record.score} 分` : '未留纪录';
+}
+
 /** 更新选中模式的菜单最佳纪录。 */
 function updateBest(): void {
-  const record = save.records[selectedMode]; element('#best-preview').textContent = record.rounds ? `${record.score} 分` : '未留纪录';
+  updateBestPreview();
   for (const mode of Object.keys(MODES) as Mode[]) {
     const entry = save.records[mode]; element(`#record-${mode}`).textContent = entry.rounds ? `最佳 ${entry.score} 分` : '等待你的第一刀';
   }

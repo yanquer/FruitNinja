@@ -783,6 +783,13 @@ test('关卡通关保存星级、开放下一关并与自由模式战绩独立',
   await expect(page.locator('#ready-name')).toHaveText('连成一线');
   await page.reload(); await expect(page.locator('#journey-progress')).toHaveText('1 / 12');
   await expect(page.locator('[data-level="bamboo-2"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#best-preview')).toHaveText('本关未挑战');
+  await page.locator('[data-level="bamboo-1"]').click();
+  await expect(page.locator('#best-preview')).toHaveText('本关最佳 135 分');
+  await page.locator('#nav-free').click();
+  await expect(page.locator('#best-preview')).toHaveText('未留纪录');
+  await page.locator('#nav-journey').click();
+  await expect(page.locator('#best-preview')).toHaveText('本关最佳 135 分');
   await page.getByRole('button', { name: /我的战绩/ }).click();
   await expect(page.getByRole('row').filter({ hasText: '街机模式' }).locator('td').last()).toHaveText('0');
   await expect(page.getByRole('table', { name: '修行关卡' })).toContainText('第一刀');
