@@ -283,14 +283,22 @@ export class GameEngine {
     this.spawnIn = overrun + (this.session.effects.frenzy > 0 ? 1.05 : level.interval) + (index % 4 === 3 ? 0.8 : 0);
   }
 
+  /** 预告与实际出场共用同一组横坐标，窗口变化后按当前宽度计算。 */
+  private waveFruitX(cue: WaveCue, index: number, radius: number): number {
+    if (cue.formation === 'split') return this.width * [0.28, 0.4, 0.6, 0.72][index];
+    const center = cue.formation === 'pair' ? (cue.index % 2 ? 0.6 : 0.4) : 0.5;
+    return this.width * center + (index - (cue.count - 1) / 2) * radius * 2.05;
+  }
+
+  private get waveRadius(): number { return Math.max(20, Math.min(40, this.width * 0.034)); }
+
   /** 以固定的空间编排抛出果阵，炸弹单独走外侧通道，避免随机重叠。 */
   private releaseWave(cue: WaveCue): void {
-    const radius = Math.max(20, Math.min(40, this.width * 0.034));
+    const radius = this.waveRadius;
     const gravity = this.height * 1.2;
-    const center = this.width * (cue.formation === 'pair' ? (cue.index % 2 ? 0.6 : 0.4) : 0.5);
     for (let index = 0; index < cue.count && this.fruits.length < 19; index++) {
       const offset = index - (cue.count - 1) / 2;
-      const x = cue.formation === 'split' ? this.width * [0.28, 0.4, 0.6, 0.72][index] : center + offset * radius * 2.05;
+      const x = this.waveFruitX(cue, index, radius);
       this.fruits.push({ id: this.nextId++, kind: FRUITS[(cue.index + index) % FRUITS.length], x, y: this.height + radius * 1.6,
         vx: cue.formation === 'fan' ? offset * this.width * 0.035 : (this.width / 2 - x) * 0.045,
         vy: -Math.sqrt(2 * gravity * this.height * (cue.formation === 'fan' ? 0.7 + (2 - Math.abs(offset)) * 0.035 : 0.72)),
@@ -437,8 +445,17 @@ export class GameEngine {
   private drawWaveCue(cue: WaveCue): void {
     const ctx = this.ctx;
     ctx.save(); ctx.textAlign = 'center'; ctx.font = '600 12px sans-serif';
-    ctx.fillStyle = '#cce4ab'; ctx.fillText('鲜果 ↑', this.width * 0.5, this.height - 38);
-    ctx.fillRect(this.width * 0.5 - 24, this.height - 28, 48, 3);
+    const radius = this.waveRadius;
+    const group = cue.formation === 'split' ? 2 : cue.count;
+    ctx.fillStyle = '#cce4ab';
+    for (let index = 0; index < cue.count; index++) {
+      const x = this.waveFruitX(cue, index, radius);
+      if (index % group === 0) {
+        const last = this.waveFruitX(cue, index + group - 1, radius);
+        ctx.fillText('鲜果 ↑', (x + last) / 2, this.height - 38);
+      }
+      ctx.fillRect(x - radius * 0.45, this.height - 28, radius * 0.9, 3);
+    }
     if (cue.bomb && this.session.effects.frenzy <= 0) {
       const x = this.width * (cue.index % 2 ? 0.88 : 0.12);
       ctx.fillStyle = '#ffa487'; ctx.fillText('炸弹 ↑', x, this.height - 38);
