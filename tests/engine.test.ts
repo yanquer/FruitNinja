@@ -56,7 +56,8 @@ beforeEach((): void => {
   });
   vi.stubGlobal('document', Object.assign(new EventTarget(), { hidden: false, createElement: (): object => canvas }));
   vi.stubGlobal('window', new EventTarget());
-  vi.stubGlobal('matchMedia', (): object => ({ matches: false }));
+  const motion = Object.assign(new EventTarget(), { matches: false });
+  vi.stubGlobal('matchMedia', (): object => motion);
   vi.stubGlobal('devicePixelRatio', 1);
   vi.stubGlobal('ResizeObserver', class {
     /** 测试通过探针显式触发尺寸变化。 */
@@ -159,6 +160,19 @@ describe('引擎真实时间', (): void => {
     for (let i = 1; i <= fps * 60 + 1; i++) probe.frame(1000 + i * 1000 / fps);
     expect(engine.session.phase).toBe('over');
     expect(callbacks.end).toHaveBeenCalledTimes(1);
+  });
+  it('运行期间切换减少动态偏好，菜单停绘并按新偏好生成粒子', (): void => {
+    const motion = matchMedia('(prefers-reduced-motion: reduce)');
+    const render = vi.spyOn(probe, 'render');
+    probe.frame(100);
+    Object.assign(motion, { matches: true }); motion.dispatchEvent(new Event('change'));
+    probe.frame(116); probe.frame(132);
+    expect(render).toHaveBeenCalledTimes(2);
+    engine.start('zen'); pendingCombo();
+    expect(probe.particles).toHaveLength(15);
+    Object.assign(motion, { matches: false }); motion.dispatchEvent(new Event('change'));
+    engine.start('zen'); pendingCombo();
+    expect(probe.particles).toHaveLength(54);
   });
   it('静止暂停画面不重复绘制，缩放、恢复与返回菜单后刷新', (): void => {
     const render = vi.spyOn(probe, 'render');

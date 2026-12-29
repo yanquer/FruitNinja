@@ -52,7 +52,7 @@ export class GameEngine {
   private comboPulse = 0;
   private artStyle: ArtStyle = 'basic';
   private artRequest = 0;
-  private reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  private reducedMotion: boolean;
   settings: Settings;
 
   /** 初始化单一画布和生命周期事件，避免重复监听与高分屏过量分配。 */
@@ -62,6 +62,12 @@ export class GameEngine {
     this.ctx = context; this.settings = settings; this.audio.enabled = settings.sound;
     this.observer = new ResizeObserver((): void => this.resize()); this.observer.observe(canvas);
     const options = { signal: this.abort.signal };
+    const motion = matchMedia('(prefers-reduced-motion: reduce)');
+    this.reducedMotion = motion.matches;
+    motion.addEventListener('change', (): void => {
+      this.reducedMotion = motion.matches;
+      this.needsPaint = true;
+    }, options);
     canvas.addEventListener('pointerdown', (event: PointerEvent): void => this.pointerDown(event), options);
     canvas.addEventListener('pointermove', (event: PointerEvent): void => this.pointerMove(event), options);
     canvas.addEventListener('pointerup', (event: PointerEvent): void => this.pointerUp(event), options);
