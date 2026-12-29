@@ -14,12 +14,26 @@ const requests = manifest.map((entry): Request => new Request(new URL(entry.url,
   cache: entry.revision === null ? 'default' : 'reload',
 }));
 
+/** 静态托管可能为缺失资源返回状态 200 的首页，不能让它替换脚本或素材。 */
+async function hasAsset(cache: Cache, request: Request): Promise<boolean> {
+  const response = await cache.match(request, { ignoreVary: true });
+  if (!response) return false;
+  const type = response.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
+  return request.url === entryUrl || (type !== 'text/html' && type !== 'application/xhtml+xml');
+}
+
 /** 安装时完整缓存资源，任何资源失败都不激活残缺的新版本。 */
 async function installOfflinePackage(): Promise<void> {
   const alreadyCached = await caches.has(cacheName);
   try {
     const cache = await caches.open(cacheName);
-    await cache.addAll(requests);
+    // 只更新 worker 代码时，新旧实例共用同一份内容版本，不能覆盖仍在使用的有效条目。
+    const existing = alreadyCached ? await Promise.all(requests.map(request => hasAsset(cache, request))) : [];
+    const pending = requests.filter((_, index) => !existing[index]);
+    if (pending.length) await cache.addAll(pending);
+    for (const request of pending) {
+      if (!await hasAsset(cache, request)) throw new Error(`Missing asset or unexpected HTML: ${request.url}`);
+    }
     await self.skipWaiting();
   } catch (error) {
     if (!alreadyCached) await caches.delete(cacheName);

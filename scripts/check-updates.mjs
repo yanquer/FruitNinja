@@ -8,16 +8,21 @@ import assert from 'node:assert/strict';
 /** 启动仅服务本项目构建产物的夹具，按路径独立切换版本和资源故障。 */
 async function fixture() {
   const root = resolve('dist');
-  const state = { revision: 1, unavailable: false, broken: false };
+  const state = { revision: 1, unavailable: false, broken: false, fallback: false, workerOnly: false };
   const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.png': 'image/png', '.ttf': 'font/ttf' };
   const server = createServer(async (request, response) => {
     const url = new URL(request.url, 'http://localhost');
     if (state.unavailable || (state.broken && url.pathname === '/a/assets/title-font.ttf')) { response.writeHead(503); response.end(); return; }
+    if (state.fallback && url.pathname.startsWith('/a/assets/index-') && url.pathname.endsWith('.js')) {
+      response.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
+      response.end(await readFile(resolve(root, 'index.html'))); return;
+    }
     const path = resolve(root, url.pathname.replace(/^\/(?:a\/-nested|a|b)\//, '').replace(/^\//, '') || 'index.html');
     if (!path.startsWith(root + sep)) { response.writeHead(404); response.end(); return; }
     try {
       let body = await readFile(path);
       if (url.pathname === '/a/service-worker.js') body = Buffer.from(body.toString().replace(/"revision":"[^"]+"(?=,"url":"assets\/icon\.svg")/, `"revision":"fixture-${state.revision}"`));
+      if (url.pathname === '/a/service-worker.js' && state.workerOnly) body = Buffer.concat([body, Buffer.from('\n// worker-only update')]);
       const isVersionedIcon = url.pathname === '/a/assets/icon.svg';
       if (isVersionedIcon) body = Buffer.concat([body, Buffer.from(`<!-- fixture-${state.revision} -->`)]);
       response.writeHead(200, { 'content-type': types[extname(path)] ?? 'application/octet-stream', 'cache-control': isVersionedIcon ? 'max-age=3600' : 'no-store' }); response.end(body);
@@ -87,8 +92,15 @@ for (const [name, launcher, options] of targets) {
     assert(siblingCached, '更新一个子目录不得清除另一安装目录的离线入口');
     assert(await nested.evaluate(async () => Boolean(await caches.match(new URL('index.html', location.href)))),
       '上层安装和更新不得清除嵌套目录的离线入口');
+    host.state.workerOnly = true; host.state.fallback = true;
+    assert.equal(await update(first), 'activated', '同一资源版本更新 worker 应复用有效离线包');
+    assert.match(await first.evaluate(async () => (await fetch(document.querySelector('script[type="module"]').src)).headers.get('content-type')), /javascript/);
+    host.state.workerOnly = false; host.state.fallback = false;
     host.state.revision = 3; host.state.broken = true;
     assert.equal(await update(first), 'redundant', '缺失资源的新版本不得激活');
+    host.state.revision = 4; host.state.broken = false; host.state.fallback = true;
+    assert.equal(await update(first), 'redundant', '资源回退到 HTTP 200 首页时不能激活错误的离线包');
+    assert.match(await first.evaluate(async () => (await fetch('./assets/icon.svg')).text()), /fixture-2/);
     host.state.unavailable = true;
     for (const page of [first, sibling, nested]) {
       await page.reload(); await ready(page);
