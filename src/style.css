@@ -184,6 +184,21 @@ dialog::backdrop {
   align-items: center;
   justify-content: space-between;
 }
+#dialog-content { padding-bottom: var(--dialog-end-space, 0); }
+/* 长内容滚动时保持关闭入口可见，并给键盘聚焦的设置项留出空间。 */
+dialog:is([data-kind="settings"], [data-kind="records"], [data-kind="achievements"], [data-kind="help"], [data-kind="install"]) {
+  padding-block: 0;
+  scroll-padding-top: 68px;
+  --dialog-end-space: 20px;
+}
+dialog:is([data-kind="settings"], [data-kind="records"], [data-kind="achievements"], [data-kind="help"], [data-kind="install"]) .dialog-header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding-block: 12px 8px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
 .dialog-header h2 {
   font-size: 23px;
   font-weight: 500;

@@ -441,6 +441,7 @@ function openDialog(kind: string, content: string): void {
   if (!dialog.open) lastFocus = document.activeElement as HTMLElement | null;
   modalKind = kind; dialog.dataset.kind = kind; element('#dialog-content').innerHTML = content;
   if (!dialog.open) dialog.showModal();
+  dialog.scrollTop = 0;
   // 异步战绩或结算完成时，方向引导仍须保持在最上层并接管焦点。
   const gate = element<HTMLDialogElement>('#orientation-gate');
   if (gate.open) { gate.close(); gate.showModal(); }

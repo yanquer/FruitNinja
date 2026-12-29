@@ -983,3 +983,27 @@ test('修行道具计时避开果阵入口、目标与暂停提示', async ({ pa
     }
   }
 });
+
+test('短屏滚动长弹窗后关闭按钮仍可用，新弹窗从顶部开始', async ({ page }): Promise<void> => {
+  await page.setViewportSize({ width: 568, height: 320 });
+  await openGame(page);
+  const dialog = page.locator('#dialog');
+  for (const id of ['help', 'settings', 'achievements', 'records', 'install']) {
+    await page.locator('#' + id).click();
+    await expect(dialog).toBeVisible();
+    expect(await dialog.evaluate((node) => node.scrollTop)).toBe(0);
+    const visible = await dialog.evaluate((node) => {
+      node.scrollTop = node.scrollHeight;
+      const button = node.querySelector('[data-close]')!;
+      const rect = button.getBoundingClientRect();
+      return button.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
+    });
+    expect(visible, id).toBe(true);
+    if (id === 'settings') {
+      await page.getByText('触感反馈', { exact: true }).click();
+      await expect(page.locator('#setting-vibration')).not.toBeChecked();
+    }
+    await dialog.locator('[data-close]').click();
+    await expect(dialog).toBeHidden();
+  }
+});
