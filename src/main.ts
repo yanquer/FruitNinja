@@ -321,6 +321,14 @@ function bindEvents(): void {
   dialog.addEventListener('click', (event: MouseEvent): void => {
     if (event.target === dialog && modalKind !== 'result' && modalKind !== 'level-result' && modalKind !== 'pause') closeDialog();
   });
+  document.addEventListener('dojo-back', (event: Event): void => {
+    if (portrait.matches) return;
+    if (dialog.open) closeDialog();
+    else if (readyTimer || resumeTimer) interruptResume();
+    else if (game.session.phase === 'playing') { game.pause(); showPause(); }
+    else if (game.session.phase !== 'over') return;
+    event.preventDefault();
+  });
   document.addEventListener('keydown', (event: KeyboardEvent): void => {
     if (event.repeat || (event.code !== 'Space' && event.code !== 'Escape')) return;
     if (readyTimer || resumeTimer) { event.preventDefault(); showPause(); return; }

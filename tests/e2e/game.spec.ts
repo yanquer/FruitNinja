@@ -880,3 +880,25 @@ test('横屏断点附近的关卡与自由模式操作均避开顶栏和底栏',
     }
   }
 });
+
+test('Android 返回键优先处理对局和弹窗，主页交还系统', async ({ page }): Promise<void> => {
+  await openGame(page);
+  const back = (): Promise<boolean> => page.evaluate((): boolean =>
+    document.dispatchEvent(new Event('dojo-back', { cancelable: true })));
+  expect(await back()).toBe(true);
+  await page.locator('#settings').click();
+  expect(await back()).toBe(false);
+  await expect(page.locator('#dialog')).toBeHidden();
+  await page.locator('#start').click();
+  expect(await back()).toBe(false);
+  await expect(page.locator('#resume')).toBeVisible();
+  expect(await back()).toBe(false);
+  await expect(page.locator('#resume-countdown')).toBeVisible();
+  expect(await back()).toBe(false);
+  await page.locator('#return').click();
+  expect(await back()).toBe(true);
+  await page.locator('#nav-journey').click();
+  await page.locator('#start-level').click();
+  expect(await back()).toBe(false);
+  await expect(page.locator('#resume')).toBeVisible();
+});
