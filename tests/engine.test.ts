@@ -230,6 +230,17 @@ describe('连斩跨状态结算', (): void => {
     engine.start('zen'); pendingCombo(); probe.resize(); probe.endStroke(1);
     expect(engine.session.score).toBe(45); expect(engine.session.bestCombo).toBe(3);
   });
+  it.each([[219, 45], [220, 45], [221, 30]])('两帧之间命中间隔 %i 毫秒得 %i 分', (gap, score): void => {
+    engine.start('zen');
+    probe.frame(1000);
+    probe.fruits = [fruit(1, 100), fruit(2, 160), fruit(3, 220)];
+    for (const [type, x, time] of [['pointerdown', 50, 1000], ['pointermove', 175, 1010], ['pointerup', 260, 1010 + gap]] as const) {
+      const event = Object.assign(new Event(type), { pointerId: 1, pointerType: 'touch', clientX: x, clientY: 200 });
+      probe.canvas.dispatchEvent(Object.defineProperty(event, 'timeStamp', { value: time }));
+    }
+    expect(engine.session.score).toBe(score);
+    expect(engine.session.bestCombo).toBe(gap > 220 ? 2 : 3);
+  });
   it('暂停、取消与重复抬手只结算一次', (): void => {
     engine.start('zen'); pendingCombo(); engine.pause(); probe.endStroke(1); engine.pause();
     expect(engine.session.score).toBe(45); expect(engine.session.phase).toBe('paused');

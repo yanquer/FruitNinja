@@ -152,7 +152,7 @@ export class GameEngine {
     const point = this.point(event); this.strokes.set(event.pointerId, { point, count: 0, lastHit: this.clock });
     this.trails = this.trails.filter((trail: Trail): boolean => trail.pointer !== event.pointerId);
     this.addTrail(point, event.pointerId);
-    this.cut(point, point, event.pointerId);
+    this.cut(point, point, event.pointerId, event.timeStamp);
   }
   /** 移动时检测整段轨迹并保留有界刀光历史。 */
   private pointerMove(event: PointerEvent): void {
@@ -180,7 +180,7 @@ export class GameEngine {
     if (!stroke || this.session.phase !== 'playing') return;
     const point = this.point(event);
     if (point.x === stroke.point.x && point.y === stroke.point.y) return;
-    this.cut(stroke.point, point, event.pointerId);
+    this.cut(stroke.point, point, event.pointerId, event.timeStamp);
     this.addTrail(point, event.pointerId);
     stroke.point = point;
   }
@@ -210,9 +210,11 @@ export class GameEngine {
   }
 
   /** 检测命中，立即删除水果，杜绝同一水果重复得分。 */
-  private cut(from: Point, to: Point, pointer: number): void {
+  private cut(from: Point, to: Point, pointer: number, timeStamp = this.lastTime): void {
+    // 指针与动画帧共享时间原点，合并事件中的每次采样也有独立时刻。
+    const hitTime = this.clock + (this.lastTime ? Math.max(0, timeStamp - this.lastTime) / 1000 : 0);
     const stroke = this.strokes.get(pointer)!;
-    if (this.clock - stroke.lastHit > 0.22) this.awardCombo(stroke);
+    if (stroke.count && hitTime - stroke.lastHit > 0.22 + clockEpsilon) this.awardCombo(stroke);
     const hits = this.fruits.map((fruit: Fruit): { fruit: Fruit; entry: number } => ({
       fruit, entry: segmentCircleEntry(from, to, fruit, fruit.radius * 0.88) ?? Infinity,
     })).filter((hit): boolean => Number.isFinite(hit.entry)).sort((a, b): number => a.entry - b.entry);
@@ -235,7 +237,7 @@ export class GameEngine {
           this.addLabel({ x: fruit.x, y: fruit.y - 65, text: `${POWER_UPS[fruit.power].name}开启！`, life: 1.4, color: POWER_UPS[fruit.power].color });
           this.audio.combo();
         }
-        this.session.slice(); stroke.count++; stroke.lastHit = this.clock; this.audio.slice(stroke.count); this.vibrate(8);
+        this.session.slice(); stroke.count++; stroke.lastHit = hitTime; this.audio.slice(stroke.count); this.vibrate(8);
         this.burst(fruit);
         for (const side of [-1, 1]) this.halves.push({ ...fruit, side, vx: fruit.vx + side * 110, vy: fruit.vy - 45, spin: side * 1.7, life: 1.1 });
         this.addLabel({ x: fruit.x, y: fruit.y - fruit.radius, text: `+${10 * this.session.multiplier}`, life: 0.65, color: '#fff3cb' });
@@ -321,7 +323,7 @@ export class GameEngine {
     this.clock += delta; this.flash = Math.max(0, this.flash - delta); this.comboPulse = Math.max(0, this.comboPulse - delta);
     this.trails = this.trails.filter((trail: Trail): boolean => (trail.life -= delta) > 0);
     if (this.session.phase !== 'playing') return;
-    for (const stroke of this.strokes.values()) if (stroke.count && this.clock - stroke.lastHit > 0.22) this.awardCombo(stroke);
+    for (const stroke of this.strokes.values()) if (stroke.count && this.clock - stroke.lastHit > 0.22 + clockEpsilon) this.awardCombo(stroke);
     if (this.session.effects.double > 0 && delta >= this.session.effects.double) {
       for (const stroke of this.strokes.values()) this.awardCombo(stroke);
     }
