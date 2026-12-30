@@ -150,20 +150,32 @@ describe('引擎真实时间', (): void => {
     for (let frame = 0; frame < fps * 10; frame++) probe.update(1 / fps);
     expect(engine.session.elapsed).toBeCloseTo(10); expect(engine.waveStatus).toBe('第 4 波');
   });
-  it.each([20, 30, 60, 90, 120, 144])('%i FPS 下出师一刀的第 25 波按设计时刻抛出', (fps: number): void => {
-    engine.start('arcade', LEVELS[11]);
-    let releases = 0;
-    // 首波 0.7 秒准备加 0.5 秒预告，之后 24 个间隔含 6 次额外收刀。
-    const deadline = 44.4;
-    for (let frame = 0; frame < Math.ceil(deadline * fps); frame++) {
-      probe.update(1 / fps);
-      if (probe.fruits.length) {
-        releases++;
-        if (releases === 25) expect(frame + 1).toBe(Math.ceil(deadline * fps));
-        probe.fruits = [];
+  // 同时保留旧版 1.6 秒波距的精确边界，并验证新波距未累积帧误差。
+  for (const [level, deadline] of [[{ ...LEVELS[11], interval: 1.6 }, 44.4], [LEVELS[11], 43.44]] as const) {
+    it.each([20, 30, 60, 90, 120, 144])(`%i FPS 下出师一刀第 25 波在 ${deadline} 秒抛出`, (fps: number): void => {
+      engine.start('arcade', level);
+      let releases = 0;
+      for (let frame = 0; frame < Math.ceil(deadline * fps); frame++) {
+        probe.update(1 / fps);
+        if (probe.fruits.length) {
+          releases++;
+          if (releases === 25) expect(frame + 1).toBe(Math.ceil(deadline * fps));
+          probe.fruits = [];
+        }
       }
-    }
-    expect(releases).toBe(25);
+      expect(releases).toBe(25);
+    });
+  }
+  it.each(LEVELS)('$id 基础末波在结束前完整入屏并留出一次预告长度的出刀时间', (level: Level): void => {
+    const waves = [9, 11, 12, 13, 14, 16, 17, 18, 18, 20, 22, 25][LEVELS.indexOf(level)];
+    engine.start('arcade', level);
+    for (let i = 0; i < (level.seconds - 0.5) * 60; i++) probe.update(1 / 60);
+    const targets = probe.fruits.filter(f => f.kind !== 'bomb');
+    expect(targets).toHaveLength([2, 5, 4, 5, 5, 5, 5, 5, 4, 5, 5, 5][LEVELS.indexOf(level)]);
+    expect(targets.every(f => f.y + f.radius <= 600)).toBe(true);
+    expect(engine.waveStatus).toBe(`第 ${waves} 波`);
+    for (let i = 0; i < 31; i++) probe.update(1 / 60);
+    expect(probe.waveIndex).toBe(waves);
   });
   it.each([[3, 13], [9, 20], [1, 11]])('第 %i 号配置只预告能在结束前抛出的 %i 波', (index, waves): void => {
     const level = LEVELS[index];
