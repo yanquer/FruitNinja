@@ -319,9 +319,31 @@ export class GameEngine {
 
   /** 预告与实际出场共用同一组横坐标，窗口变化后按当前宽度计算。 */
   private waveFruitX(cue: WaveCue, index: number, radius: number): number {
-    if (cue.formation === 'split') return this.width * [0.28, 0.4, 0.6, 0.72][index];
-    const center = cue.formation === 'pair' ? (cue.flights[0].delay ? 0.6 : 0.4) : 0.5;
+    // 雷靠近时，另一侧展开。只扫中央可保安全，但会放过外沿的水果。
+    const shift = this.nearBomb(cue) ? (cue.index % 2 ? -0.16 : 0.16) : 0;
+    if (cue.formation === 'split') {
+      const lane = [0.28, 0.4, 0.6, 0.72][index];
+      return this.width * (lane + (lane < 0.5 ? Math.min(0, shift) : Math.max(0, shift)));
+    }
+    const center = cue.formation === 'pair' ? (cue.flights[0].delay ? 0.6 : 0.4) : 0.5 + shift;
     return this.width * center + (index - (cue.count - 1) / 2) * radius * 2.05;
+  }
+
+  /** 近侧道与双簇果心相隔两个半径，另留半径一半的收刀余量。 */
+  private get nearLane(): number {
+    return Math.min(this.width * 0.2, this.width * 0.28 - 2.5 * this.waveRadius);
+  }
+
+  /** 第四关先学避弹，后两章每三次雷阵安排一次远侧道、两次近侧道。 */
+  private nearBomb(cue: WaveCue): boolean {
+    return cue.bomb && this.session.level?.chapter !== 0 && cue.index % 9 !== 2;
+  }
+
+  /** 预告和实物共用同一雷道。 */
+  private waveBombX(cue: WaveCue): number {
+    const right = cue.index % 2 === 1;
+    const inset = this.nearBomb(cue) ? this.nearLane : this.width * 0.12;
+    return right ? this.width - inset : inset;
   }
 
   private get waveRadius(): number { return Math.max(20, Math.min(40, this.width * 0.034)); }
@@ -334,13 +356,20 @@ export class GameEngine {
       const offset = index - (cue.count - 1) / 2;
       const x = this.waveFruitX(cue, index, radius);
       const { delay, rise, drift } = cue.flights[index];
+      const launch = Math.sqrt(2 * gravity * this.height * rise);
+      // 以落回底边的飞行时间计算横向余量，避免缓速时上一波撞入下一波的雷道。
+      const flight = 2 * launch / gravity;
+      const away = this.nearBomb(cue) && (cue.index % 2 ? drift < 0 : drift > 0);
+      const edge = away ? radius : this.nearLane + 2.5 * radius;
+      const room = (drift < 0 ? x : this.width - x) - edge;
+      const vx = this.session.level?.chapter === 0 ? drift * this.width
+        : Math.sign(drift) * Math.min(Math.abs(drift * this.width), Math.max(0, room) / flight);
       this.fruits.push({ id: this.nextId++, kind: FRUITS[(cue.index + index) % FRUITS.length], x, y: this.height + radius * 1.6,
-        delay, vx: drift * this.width,
-        vy: -Math.sqrt(2 * gravity * this.height * rise),
+        delay, vx, vy: -launch,
         radius, rotation: offset * 0.18, spin: offset * 0.5, power: index === cue.powerSlot ? cue.power : undefined });
     }
     if (cue.bomb && this.session.effects.frenzy <= 0 && this.fruits.length < 20) {
-      this.fruits.push({ id: this.nextId++, kind: 'bomb', x: this.width * (cue.index % 2 ? 0.88 : 0.12), y: this.height + radius * 1.6,
+      this.fruits.push({ id: this.nextId++, kind: 'bomb', x: this.waveBombX(cue), y: this.height + radius * 1.6,
         vx: 0, vy: -Math.sqrt(2 * gravity * this.height * 0.63), radius, rotation: 0, spin: 0.6 });
     }
   }
@@ -515,7 +544,7 @@ export class GameEngine {
       } else ctx.fillRect(x - radius * 0.45, this.height - 28, radius * 0.9, 3);
     }
     if (cue.bomb && this.session.effects.frenzy <= 0) {
-      const x = this.width * (cue.index % 2 ? 0.88 : 0.12);
+      const x = this.waveBombX(cue);
       ctx.fillStyle = '#ffa487'; ctx.fillText('炸弹 ↑', x, this.height - 38);
       ctx.fillRect(x - 24, this.height - 28, 48, 3);
     }

@@ -214,6 +214,26 @@ describe('引擎真实时间', (): void => {
     expect(probe.fruits.filter(item => item.kind !== 'bomb')).toHaveLength(4);
     expect(probe.fruits.some(item => item.kind === 'bomb')).toBe(state === '无狂热');
   });
+  it.each([3, 9, 11])('第 %i 号配置的雷道与跨波果实保持分离，首章固定、后两章换位', (index): void => {
+    const level = LEVELS[index];
+    engine.start('arcade', level);
+    const lanes = new Set<number>();
+    let nearest = Infinity;
+    for (let i = 0; i < 60 * level.seconds; i++) {
+      if (level.powers.includes('freeze')) engine.session.activate('freeze');
+      probe.update(1 / 60);
+      for (const bomb of probe.fruits.filter(f => f.kind === 'bomb' && f.y < 600)) {
+        lanes.add(Math.round(Math.min(bomb.x, 800 - bomb.x)));
+        for (const fruit of probe.fruits) {
+          if (fruit.kind === 'bomb' || fruit.y > 600) continue;
+          nearest = Math.min(nearest, Math.hypot(bomb.x - fruit.x, bomb.y - fruit.y) - bomb.radius - fruit.radius);
+        }
+      }
+    }
+    expect(lanes.size).toBe(level.chapter === 0 ? 1 : 2);
+    expect(Number.isFinite(nearest)).toBe(true);
+    expect(nearest).toBeGreaterThan(0);
+  });
   it('跨波重叠时炸弹置顶，双倍果移出危险区域后恢复标记', (): void => {
     engine.start('arcade');
     const bomb = fruit(1, 200, 'bomb');
