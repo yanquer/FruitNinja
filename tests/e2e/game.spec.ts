@@ -1095,3 +1095,30 @@ test('主存档不可用时明确区分未知历史和零战绩，恢复后移�
   await expect(page.locator('.storage-warning')).toBeHidden();
   await expect(page.locator('.record-table td').first()).toHaveText('0');
 });
+
+test('达成双目标后按实际分差追星，触雷后明确二星上限和原因', async ({ page }): Promise<void> => {
+  await openGame(page);
+  await page.locator('#start').click();
+  await page.evaluate(async () => {
+    const { game } = await import(document.querySelector<HTMLScriptElement>('script[src*="/src/main.ts"]')!.src);
+    const { LEVELS } = await import('/src/game/levels.ts');
+    game.start('arcade', LEVELS[3]);
+    for (let i = 0; i < 26; i++) game.session.slice();
+  });
+  const label = page.locator('#score-label');
+  await expect(label).toHaveText('本局得分');
+  for (const [action, text] of [['combo', '二星差 155 分'], ['score', '三星差 145 分'], ['score', '守住三星'], ['bomb', '触雷 · 最高二星']]) {
+    await page.evaluate(async (operation: string) => {
+      const { game } = await import(document.querySelector<HTMLScriptElement>('script[src*="/src/main.ts"]')!.src);
+      if (operation === 'combo') game.session.combo(3);
+      if (operation === 'score') for (let i = 0; i < 18; i++) game.session.slice();
+      if (operation === 'bomb') game.session.bomb();
+    }, action);
+    await expect(label).toHaveText(text);
+  }
+  await page.evaluate(async () => {
+    const { game } = await import(document.querySelector<HTMLScriptElement>('script[src*="/src/main.ts"]')!.src);
+    game.session.tick(32);
+  });
+  await expect(page.locator('.level-result-review')).toContainText('分数已达三星线，本局因触雷获得二星');
+});

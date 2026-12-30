@@ -238,6 +238,16 @@ function hudText(target: HTMLElement, value: string): void {
   if (target.textContent !== value) target.textContent = value;
 }
 
+/** 基础目标达成后才提示追星，最终星级仍以计时结束时的结算为准。 */
+function scoreLabel(session: Session): string {
+  const level = session.level;
+  if (!level || session.sliced < level.fruit || session.bestCombo < level.combo || session.bombHits >= 3) return '本局得分';
+  if (session.score < level.stars[0]) return `二星差 ${level.stars[0] - session.score} 分`;
+  if (session.bombHits) return '触雷 · 最高二星';
+  if (session.score < level.stars[1]) return `三星差 ${level.stars[1] - session.score} 分`;
+  return level.bombs ? '守住三星' : '三星达标';
+}
+
 /** 显示关卡目标的即时进度和触雷次数，完成后仍保留可读的目标。 */
 function updateLevelHud(session: Session): void {
   const level = session.level;
@@ -288,7 +298,9 @@ function levelFeedback(level: Level, result: GameResult): string {
   if (result.sliced < level.fruit) return `还差 ${level.fruit - result.sliced} 枚水果。${level.hint}`;
   if (result.combo < level.combo) return `最高 ${result.combo} 连斩，目标 ${level.combo} 连斩。看准果阵高低，顺着相邻水果一刀划过。`;
   if (result.stars === 3) return level.bombs ? '目标、分数与避弹都已达成。这一刀，干净漂亮。' : '目标达成，分数也够三星。这一刀，干净漂亮。';
-  return `本关已通过。${result.score < level.stars[0] ? `达到 ${level.stars[0]} 分可得二星。` : `达到 ${level.stars[1]} 分${level.bombs ? '且全程避弹' : ''}可得三星。`}`;
+  if (result.score < level.stars[0]) return `本关已通过。再得 ${level.stars[0] - result.score} 分可获二星。`;
+  if (result.score >= level.stars[1]) return '分数已达三星线，本局因触雷获得二星。重试时留意预警，提前收刀。';
+  return `本局二星。再得 ${level.stars[1] - result.score} 分${level.bombs ? '并全程避弹' : ''}可获三星。`;
 }
 
 /** 结算展示本局星级与保存状态，通关后可直接进入下一关。 */
@@ -417,6 +429,7 @@ function backToMenu(): void {
 
 /** 仅更新必要的 HUD 文本，避免每帧重建 DOM。 */
 function updateHud(session: Session): void {
+  hudText(element('#score-label'), scoreLabel(session));
   hudText(element('#score'), String(session.score));
   hudText(element('#high-score'), `历史最佳 ${roundBest}`);
   element('#high-score').toggleAttribute('hidden', Boolean(session.level));
