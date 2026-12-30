@@ -10,7 +10,7 @@ import { LEVELS, type Level } from '../src/game/levels';
 
 vi.mock('../src/game/art', (): object => ({ paintLandscape: vi.fn(), fruitSprite: vi.fn() }));
 vi.mock('../src/game/advanced-art', (): object => ({ loadAdvancedArt: vi.fn() }));
-interface Fruit extends Point { id: number; kind: FruitKind; vx: number; vy: number; radius: number; rotation: number; spin: number; power?: PowerUp }
+interface Fruit extends Point { delay?: number; id: number; kind: FruitKind; vx: number; vy: number; radius: number; rotation: number; spin: number; power?: PowerUp }
 interface EngineProbe {
   fruits: Fruit[];
   strokes: Map<number, { point: Point; count: number; lastHit: number }>;
@@ -73,6 +73,63 @@ beforeEach((): void => {
   probe = engine as unknown as EngineProbe;
 });
 afterEach((): void => { engine.destroy(); vi.unstubAllGlobals(); });
+
+describe('果阵节奏与连续切割', (): void => {
+  it.each([20, 60, 120])('%i FPS 下双簇错峰，尚未出场的水果不能误切，暂停不消耗时差', (fps): void => {
+    engine.start('arcade', LEVELS[2]);
+    for (let i = 0; i < 1.4 * fps; i++) probe.update(1 / fps);
+    const [first, , late] = probe.fruits;
+    expect(first.y).toBeLessThan(600);
+    expect(late.y).toBeGreaterThan(600);
+    const wait = late.delay;
+    expect(wait).toBeGreaterThan(0);
+    probe.strokes.set(1, { point: late, count: 0, lastHit: probe.clock });
+    probe.cut(late, late, 1);
+    expect(engine.session.sliced).toBe(0);
+    engine.pause(); probe.update(2);
+    expect(late.delay).toBe(wait);
+    engine.resume();
+    for (let i = 0; i < 0.4 * fps; i++) probe.update(1 / fps);
+    expect(late.y).toBeLessThan(600);
+  });
+
+  it('初学横排仍能横扫五连，末关扇形需沿弧线连接高低果', (): void => {
+    /** 以相同出刀时刻和移动耗时对照两条刀路。 */
+    function sweep(level: Level, follow: boolean): number {
+      engine.start('arcade', level);
+      for (let i = 0; i < 132; i++) probe.update(1 / 60);
+      const points = probe.fruits.map(({ x, y }) => ({ x, y }));
+      const from = { x: 100, y: points[0].y };
+      probe.strokes.set(1, { point: from, count: 0, lastHit: probe.clock });
+      let previous = from;
+      for (const point of points) {
+        const next = follow ? point : { x: point.x, y: from.y };
+        probe.cut(previous, next, 1); previous = next;
+        probe.update(0.05);
+      }
+      probe.endStroke(1);
+      return engine.session.bestCombo;
+    }
+    expect(sweep(LEVELS[1], false)).toBe(5);
+    expect(sweep(LEVELS[11], false)).toBeLessThan(5);
+    expect(sweep(LEVELS[11], true)).toBe(5);
+  });
+
+  it.each(['classic', 'arcade', 'zen'] as const)('%s 在同一随机输入下保留齐发并轮换错峰', (mode): void => {
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0.5);
+    try {
+      engine.start(mode); probe.spawn();
+      expect(probe.fruits.every(fruit => !fruit.delay)).toBe(true);
+      probe.fruits = []; probe.spawn();
+      const first = probe.fruits[0]; const last = probe.fruits.at(-1)!;
+      expect(first.delay).toBe(0);
+      expect(last.delay).toBeGreaterThan(0);
+      expect(first.vy).toBeLessThan(last.vy);
+      engine.start(mode); probe.spawn();
+      expect(probe.fruits.every(fruit => !fruit.delay)).toBe(true);
+    } finally { random.mockRestore(); }
+  });
+});
 
 describe('引擎真实时间', (): void => {
   it.each(LEVELS)('$id 的正式波次能够通过真实碰撞达成三星', (level: Level): void => {

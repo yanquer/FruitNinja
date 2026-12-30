@@ -285,8 +285,8 @@ function beginLevelReady(level: Level): void {
 /** 以实际未达目标解释结果，并给出可执行的下一刀建议。 */
 function levelFeedback(level: Level, result: GameResult): string {
   if ((result.bombHits ?? 0) >= 3) return '先看底部炸弹预警，用短刀处理附近水果，留出收刀空间。';
-  if (result.sliced < level.fruit) return `还差 ${level.fruit - result.sliced} 枚水果。试着在果阵最高处横向划过。`;
-  if (result.combo < level.combo) return `最高 ${result.combo} 连斩，目标 ${level.combo} 连斩。等水果聚拢后，一刀连过整排。`;
+  if (result.sliced < level.fruit) return `还差 ${level.fruit - result.sliced} 枚水果。${level.hint}`;
+  if (result.combo < level.combo) return `最高 ${result.combo} 连斩，目标 ${level.combo} 连斩。看准果阵高低，顺着相邻水果一刀划过。`;
   if (result.stars === 3) return level.bombs ? '目标、分数与避弹都已达成。这一刀，干净漂亮。' : '目标达成，分数也够三星。这一刀，干净漂亮。';
   return `本关已通过。${result.score < level.stars[0] ? `达到 ${level.stars[0]} 分可得二星。` : `达到 ${level.stars[1]} 分${level.bombs ? '且全程避弹' : ''}可得三星。`}`;
 }

@@ -6,8 +6,8 @@ import { BLADES, drawBladeSegment } from './blades';
 import { GameAudio } from './audio';
 import type { ArtStyle, Settings } from '../storage';
 import { loadAdvancedArt } from './advanced-art';
-import { levelWave, type Level, type Formation } from './levels';
-interface Fruit extends Point { id: number; kind: FruitKind; vx: number; vy: number; radius: number; rotation: number; spin: number; power?: PowerUp }
+import { levelWave, type Level } from './levels';
+interface Fruit extends Point { delay?: number; id: number; kind: FruitKind; vx: number; vy: number; radius: number; rotation: number; spin: number; power?: PowerUp }
 interface Particle extends Point { vx: number; vy: number; life: number; maxLife: number; radius: number; color: string }
 interface Half extends Fruit { side: number; life: number }
 interface Trail extends Point { life: number; pointer: number; from?: Point }
@@ -18,7 +18,7 @@ const hitRadiusScale = 0.88;
 const comboFont = '600 26px "PingFang SC", sans-serif';
 interface Label extends Point { text: string; life: number; color: string; miss?: boolean }
 interface Stroke { point: Point; count: number; lastHit: number }
-interface WaveCue { delay: number; index: number; formation: Formation; count: number; bomb: boolean; power?: PowerUp }
+type WaveCue = ReturnType<typeof levelWave> & { delay: number; index: number };
 export interface EngineCallbacks { update: (session: Session) => void; end: (result: GameResult) => void; pause: () => void }
 
 /** 驱动一个有界的 Canvas 游戏实例，所有事件和帧循环随实例销毁。 */
@@ -217,7 +217,7 @@ export class GameEngine {
     const stroke = this.strokes.get(pointer)!;
     if (stroke.count && hitTime - stroke.lastHit > 0.22 + clockEpsilon) this.awardCombo(stroke);
     const hits = this.fruits.map((fruit: Fruit): { fruit: Fruit; entry: number } => ({
-      fruit, entry: segmentCircleEntry(from, to, fruit, fruit.radius * hitRadiusScale) ?? Infinity,
+      fruit, entry: fruit.delay ? Infinity : segmentCircleEntry(from, to, fruit, fruit.radius * hitRadiusScale) ?? Infinity,
     })).filter((hit): boolean => Number.isFinite(hit.entry)).sort((a, b): number => a.entry - b.entry);
     for (const { fruit } of hits) {
       this.fruits.splice(this.fruits.indexOf(fruit), 1);
@@ -269,20 +269,39 @@ export class GameEngine {
   private spawn(): void {
     if (this.session.level) { this.prepareWave(this.session.level); return; }
     const frenzy = this.session.effects.frenzy > 0;
+    const pattern = this.waveIndex++ % 4;
     const count = Math.min(20 - this.fruits.length, (frenzy ? 5 : 3) + Math.floor(Math.random() * 3));
     const radius = Math.max(26, Math.min(45, this.width * 0.048));
-    const center = this.width * (0.3 + Math.random() * 0.4); const gravity = this.height * 1.2;
+    // 整组平移到画布内，避免狂热时多枚水果被钳到同一个边缘坐标。
+    const spacing = Math.min(radius * 2, (this.width - 2 * (radius + 5)) / Math.max(1, count - 1));
+    const inset = radius + 5 + spacing * (count - 1) / 2;
+    const center = Math.min(this.width - inset, Math.max(inset, this.width * (0.3 + Math.random() * 0.4)));
+    const gravity = this.height * 1.2;
     const hasBomb = !frenzy && MODES[this.session.mode].bombs && this.session.elapsed > 3 && Math.random() < 0.45;
     const power: PowerUp | undefined = this.session.mode === 'arcade' && this.session.elapsed >= this.nextPowerAt
       ? (['freeze', 'double', 'frenzy'] as const)[this.powerIndex++ % 3] : undefined;
     if (power) this.nextPowerAt = this.session.elapsed + 8;
+    const zen = this.session.mode === 'zen';
+    const fruitCount = hasBomb && count > 1 ? count - 1 : count;
+    const stagger = zen ? 0.22 : frenzy ? 0.24 : 0.42;
     for (let i = 0; i < count; i++) {
-      const x = Math.max(radius + 5, Math.min(this.width - radius - 5, center + (i - count / 2) * radius * 2));
+      // 在齐发、斜排、双簇和反向斜排间轮换。炸弹不延迟，狂热仍可及时阻止新炸弹。
+      const bomb = i === fruitCount;
+      const t = i / Math.max(1, fruitCount - 1);
+      let phase = 0;
+      if (!bomb && fruitCount > 1) {
+        if (pattern === 1) phase = t;
+        if (pattern === 2) phase = t < 0.5 ? 0 : 1;
+        if (pattern === 3) phase = 1 - t;
+      }
+      const x = center + (i - (count - 1) / 2) * spacing;
+      const spread = pattern === 2 && !bomb ? (t - 0.5) * radius : 0;
       this.fruits.push({ id: this.nextId++, x, y: this.height + radius * 1.6,
-        kind: hasBomb && i === count - 1 && i !== 0 ? 'bomb' : FRUITS[Math.floor(Math.random() * FRUITS.length)],
+        delay: phase * stagger, kind: bomb ? 'bomb' : FRUITS[Math.floor(Math.random() * FRUITS.length)],
         power: i === 0 ? power : undefined,
-        vx: (this.width / 2 - x) * 0.2 + (Math.random() - 0.5) * this.width * 0.13,
-        vy: -Math.sqrt(2 * gravity * this.height * (0.68 + Math.random() * 0.16)),
+        vx: pattern === 0 ? (this.width / 2 - x) * 0.2 + (Math.random() - 0.5) * this.width * 0.13
+          : (this.width / 2 - center) * 0.2 + spread + (Math.random() - 0.5) * radius * 0.48,
+        vy: -Math.sqrt(2 * gravity * this.height * (0.68 + Math.random() * 0.16 - phase * (zen ? 0.14 : 0.24))),
         radius, rotation: (Math.random() - 0.5) * 1.2, spin: (Math.random() - 0.5) * 2.3 });
     }
     this.spawnIn = frenzy ? 0.48 : Math.max(0.85, 1.7 - this.session.elapsed * 0.006) + Math.random() * 0.35;
@@ -301,7 +320,7 @@ export class GameEngine {
   /** 预告与实际出场共用同一组横坐标，窗口变化后按当前宽度计算。 */
   private waveFruitX(cue: WaveCue, index: number, radius: number): number {
     if (cue.formation === 'split') return this.width * [0.28, 0.4, 0.6, 0.72][index];
-    const center = cue.formation === 'pair' ? (cue.index % 2 ? 0.6 : 0.4) : 0.5;
+    const center = cue.formation === 'pair' ? (cue.flights[0].delay ? 0.6 : 0.4) : 0.5;
     return this.width * center + (index - (cue.count - 1) / 2) * radius * 2.05;
   }
 
@@ -314,9 +333,10 @@ export class GameEngine {
     for (let index = 0; index < cue.count && this.fruits.length < 19; index++) {
       const offset = index - (cue.count - 1) / 2;
       const x = this.waveFruitX(cue, index, radius);
+      const { delay, rise, drift } = cue.flights[index];
       this.fruits.push({ id: this.nextId++, kind: FRUITS[(cue.index + index) % FRUITS.length], x, y: this.height + radius * 1.6,
-        vx: cue.formation === 'fan' ? offset * this.width * 0.035 : (this.width / 2 - x) * 0.045,
-        vy: -Math.sqrt(2 * gravity * this.height * (cue.formation === 'fan' ? 0.7 + (2 - Math.abs(offset)) * 0.035 : 0.72)),
+        delay, vx: drift * this.width,
+        vy: -Math.sqrt(2 * gravity * this.height * rise),
         radius, rotation: offset * 0.18, spin: offset * 0.5, power: index === 0 ? cue.power : undefined });
     }
     if (cue.bomb && this.session.effects.frenzy <= 0 && this.fruits.length < 20) {
@@ -360,10 +380,15 @@ export class GameEngine {
       } else if (this.fruits.length < 20) this.spawn();
       else this.spawnIn = 0; // 满场等待不计入下一波的计时余量。
     }
-    if (this.session.effects.freeze > 0) delta *= 0.55;
+    const speed = this.session.effects.freeze > 0 ? 0.55 : 1;
     const gravity = this.height * 1.2;
     for (const fruit of this.fruits) {
-      fruit.x += fruit.vx * delta; fruit.y += fruit.vy * delta; fruit.vy += gravity * delta; fruit.rotation += fruit.spin * delta;
+      // 未起飞的槽位占用原场上预算；暂停冻结，起飞子步只推进剩余时间。
+      const flightTime = delta - (fruit.delay ?? 0);
+      if (fruit.delay) fruit.delay = Math.max(0, -flightTime);
+      if (flightTime <= 0) continue;
+      const step = flightTime * speed;
+      fruit.x += fruit.vx * step; fruit.y += fruit.vy * step; fruit.vy += gravity * step; fruit.rotation += fruit.spin * step;
       if (fruit.y > this.height + fruit.radius * 3 && fruit.vy > 0) {
         fruit.id = -1;
         if (fruit.kind !== 'bomb') {
@@ -379,6 +404,7 @@ export class GameEngine {
       }
     }
     this.fruits = this.fruits.filter((fruit: Fruit): boolean => fruit.id !== -1);
+    delta *= speed;
     for (const half of this.halves) {
       half.x += half.vx * delta; half.y += half.vy * delta; half.vy += gravity * delta; half.rotation += half.spin * delta; half.life -= delta;
     }
@@ -437,7 +463,7 @@ export class GameEngine {
     if (this.waveCue) this.drawWaveCue(this.waveCue);
     for (const half of this.halves) this.drawFruit(half, true, half.side, Math.min(1, half.life * 2));
     // 前后波可能相交，危险物置顶但不改变碰撞使用的原数组顺序。
-    for (const fruit of this.fruits) if (fruit.kind !== 'bomb') this.drawFruit(fruit);
+    for (const fruit of this.fruits) if (!fruit.delay && fruit.kind !== 'bomb') this.drawFruit(fruit);
     for (const particle of this.particles) {
       ctx.globalAlpha = particle.life / particle.maxLife; ctx.fillStyle = particle.color; ctx.beginPath();
       ctx.ellipse(particle.x, particle.y, particle.radius, particle.radius * 0.7, particle.vx * 0.01, 0, Math.PI * 2); ctx.fill();
@@ -473,7 +499,12 @@ export class GameEngine {
       const x = this.waveFruitX(cue, index, radius);
       if (index % group === 0) {
         const last = this.waveFruitX(cue, index + group - 1, radius);
-        ctx.fillText('鲜果 ↑', (x + last) / 2, this.height - 38);
+        const first = cue.flights[index];
+        let text = '鲜果 ↑';
+        if (cue.formation === 'split') text = first.delay ? '后出 ↑' : '先出 ↑';
+        if (cue.formation === 'fan') text = first.rise < cue.flights[2].rise ? '中间高' : '两侧高';
+        if (cue.formation === 'line' && first.rise !== cue.flights[group - 1].rise) text = first.delay ? '斜排 ↗' : '斜排 ↘';
+        ctx.fillText(text, (x + last) / 2, this.height - 38);
       }
       ctx.fillRect(x - radius * 0.45, this.height - 28, radius * 0.9, 3);
     }
