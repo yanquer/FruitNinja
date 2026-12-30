@@ -399,6 +399,17 @@ describe('多指刀光', (): void => {
     probe.canvas.dispatchEvent(Object.assign(new Event('pointerup'), { pointerId: 1, clientX: 100, clientY: 200 }));
     expect(engine.session.phase).toBe('playing');
   });
+  it('收刀位置与单果分数重合时，连斩浮字错开且等速上浮', (): void => {
+    engine.start('zen'); pendingCombo();
+    probe.strokes.get(1)!.point = { x: 220, y: 232 };
+    probe.endStroke(1);
+    const combo = probe.labels.find(item => item.text.includes('连斩'))!;
+    const score = probe.labels.find(item => item.x === 220 && item.text === '+10')!;
+    expect(Math.abs(combo.y - score.y)).toBeGreaterThanOrEqual(26);
+    probe.update(0.1);
+    expect(Math.abs(combo.y - score.y)).toBeGreaterThanOrEqual(26);
+    expect(engine.session.score).toBe(45);
+  });
   it('密集切果后抬手结算和第二指按下均遵守反馈上限', (): void => {
     engine.start('zen');
     probe.fruits = Array.from({ length: 18 }, (_, i) => fruit(i, 50 + i * 40));

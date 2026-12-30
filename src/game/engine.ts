@@ -34,7 +34,7 @@ export class GameEngine {
   private particles: Particle[] = [];
   private halves: Half[] = [];
   private trails: Trail[] = [];
-  private labels: Label[] = [];
+  private labels: (Label & { halfWidth: number; font: string })[] = [];
   private width = 0;
   private height = 0;
   private frameId = 0;
@@ -143,8 +143,24 @@ export class GameEngine {
   }
   /** 在入口限制浮字总数，覆盖收刀结算与漏果等碰撞之外的反馈。 */
   private addLabel(label: Label): void {
-    this.labels.push(label);
-    if (this.labels.length > 18) this.labels.shift();
+    const font = label.text.includes('连斩') ? comboFont : '600 20px "PingFang SC", sans-serif';
+    this.ctx.font = font;
+    const halfWidth = this.ctx.measureText(label.text).width / 2;
+    const inset = halfWidth + 12;
+    const x = Math.max(inset, Math.min(this.width - inset, label.x));
+    const top = this.session.level && this.height > 760 ? 220 : 110;
+    const bottom = this.height - 38;
+    const start = Math.max(top, Math.min(bottom, label.y));
+    if (this.labels.length >= 18) this.labels.shift();
+    // 只在生成时测量。相邻行留出最大字号和间隙，随后等速上浮，避免逐帧跳位。
+    let y = start;
+    const line = 30;
+    for (let offset = 0; start - offset >= top || start + offset <= bottom; offset += line) {
+      const free = [start - offset, start + offset].find(row => row >= top && row <= bottom &&
+        this.labels.every(other => Math.abs(other.x - x) > other.halfWidth + halfWidth + 2 || Math.abs(other.y - row) >= line));
+      if (free !== undefined) { y = free; break; }
+    }
+    this.labels.push({ ...label, x, y, halfWidth, font });
   }
   /** 按下时建立每根手指独立的刀势，只响应鼠标左键。 */
   private pointerDown(event: PointerEvent): void {
@@ -198,13 +214,9 @@ export class GameEngine {
   private awardCombo(stroke: Stroke): void {
     const bonus = this.session.combo(stroke.count);
     if (bonus) {
-      // 指针捕获允许在画布外收刀。按实际字宽收回奖励，并避开刀光。
-      const text = `${stroke.count} 连斩  +${bonus}`;
-      this.ctx.font = comboFont;
-      const inset = this.ctx.measureText(text).width / 2 + 12;
-      const x = Math.max(inset, Math.min(this.width - inset, stroke.point.x));
-      const y = Math.min(this.height - 68, stroke.point.y - 52);
-      this.addLabel({ x, y, text, life: 1, color: '#e4ef9a' }); this.audio.combo();
+      this.addLabel({ x: stroke.point.x, y: Math.min(this.height - 68, stroke.point.y - 52),
+        text: `${stroke.count} 连斩  +${bonus}`, life: 1, color: '#e4ef9a' });
+      this.audio.combo();
       this.comboPulse = 0.22;
     }
     stroke.count = 0;
@@ -504,9 +516,10 @@ export class GameEngine {
       ctx.strokeStyle = `rgba(214,235,163,${this.comboPulse * 1.3})`; ctx.lineWidth = 3;
       ctx.strokeRect(2, 2, this.width - 4, this.height - 4);
     }
+    ctx.strokeStyle = '#102622dc'; ctx.lineWidth = 3; ctx.lineJoin = 'round'; ctx.textAlign = 'center';
     for (const label of this.labels) {
       ctx.globalAlpha = Math.min(1, label.life * 3); ctx.fillStyle = label.color;
-      ctx.font = label.text.includes('连斩') ? comboFont : '600 20px "PingFang SC", sans-serif'; ctx.textAlign = 'center'; ctx.fillText(label.text, label.x, Math.max(110, label.y));
+      ctx.font = label.font; ctx.strokeText(label.text, label.x, label.y); ctx.fillText(label.text, label.x, label.y);
     }
     ctx.globalAlpha = 1; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     const blade = BLADES.find((item): boolean => item.id === this.settings.blade) ?? BLADES[0];
