@@ -7,11 +7,21 @@ import { achievements, type Achievement } from './game/achievements';
 import { BLADES, bladeProgress, type BladeId } from './game/blades';
 import { mountArmory, paintBladePreview } from './armory';
 import type { Session, GameResult } from './game/session';
-import { defaultSave, hasPendingLegacy, updateSave, type ArtStyle, type SaveData } from './storage';
+import { defaultSave, previewSave, hasPendingLegacy, updateSave, type ArtStyle, type SaveData } from './storage';
 import { icon } from './icons';
 import { fruitSprite } from './game/art';
 import type { FruitKind } from './game/rules';
 import { CHAPTERS, LEVELS, findLevel, levelGoal, levelUnlocked, recommendedLevel, type Level } from './game/levels';
+
+// 章节地标与地名共用同一个按钮，整块区域均可选取。
+function landmark(index: number): string {
+  const paths = [
+    'M9 35V6m8 29L20 2M4 22h10m0-9h10M9 12Q2 11 1 4Q9 6 9 12M19 19Q25 7 36 11Q30 17 19 19M19 20Q32 19 34 29Q24 26 19 20',
+    'M1 21L12 6L20 15L28 4L39 21M3 25Q11 21 19 25T36 25M7 31Q13 28 21 31T33 31',
+    'M24 3A14 14 0 1 0 35 24A15 15 0 0 1 24 3ZM6 33H36',
+  ];
+  return `<svg aria-hidden="true" viewBox="0 0 40 40"><path d="${paths[index]}" stroke="currentColor" stroke-width="2" fill="none"/></svg>`;
+}
 
 const save = defaultSave();
 let selectedMode: Mode = 'classic';
@@ -27,6 +37,8 @@ let roundRevision = 0;
 let roundBest = 0;
 let recordAnnounced = false;
 let lastObjectives = '';
+// 只标记最近一局的新印章，不额外写入存档。
+let newSeals: string[] = [];
 let toastTimer = 0;
 let resumeTimer = 0;
 let pendingSaves = 0;
@@ -58,10 +70,15 @@ app.innerHTML = `
         <div class="title-line"><h1 aria-label="果切道场"><span>果切</span><span>道场<i class="title-seal" aria-hidden="true">修行</i></span></h1></div>
         <p class="tagline">让每一刀，都有新的风景。</p>
         <div class="journey-summary"><span>修行进度</span><strong id="journey-progress">0 / 12</strong><span class="summary-stars" id="journey-stars">0 / 36 星</span></div>
-        <button class="equipment-button" id="armory" aria-label="刀刃收藏"><canvas id="equipped-trail" width="160" height="64" aria-hidden="true"></canvas><span><small>当前刀刃</small><strong id="equipped-name">竹影</strong></span>${icon('arrow')}</button>
+        <button class="equipment-button" id="armory" aria-label="刀刃收藏"><canvas id="equipped-trail" width="160" height="64" aria-hidden="true"></canvas><span><small>刀刃收藏</small><strong id="equipped-name">竹影</strong></span>${icon('arrow')}</button>
       </div>
       <section id="journey-panel" class="journey-panel" aria-label="修行关卡">
-        <div class="chapter-navigation" aria-label="选择修行章节">${CHAPTERS.map((chapter, index): string => `<button data-chapter="${index}" aria-pressed="${index === 0}"><span>${chapter.short}</span><small>${index === 0 ? '初试刀锋' : index === 1 ? '借势连斩' : '融会贯通'}</small></button>`).join('')}</div>
+        <div class="chapter-navigation" aria-label="选择修行章节">
+          <svg aria-hidden="true" class="ridge" viewBox="0 0 560 60" preserveAspectRatio="none">
+            <path fill="currentColor" opacity=".23" d="M20 50L125 27 145 34 177 7 201 26 217 21 250 38 363 21 380 30 414 6 432 23 457 17 539 50Z"/>
+            <path fill="none" stroke="#efd092" stroke-width="2" stroke-dasharray="4 4" d="M60 25Q120 12 156 36T277 28T414 33T510 22"/>
+          </svg>
+          ${CHAPTERS.map((chapter, index): string => `<button data-chapter="${index}" aria-pressed="${index === 0}">${landmark(index)}<span>${chapter.short}</span><small>${index === 0 ? '初试刀锋' : index === 1 ? '借势连斩' : '融会贯通'}</small></button>`).join('')}</div>
         <div class="chapter-heading"><div><p id="chapter-subtitle">${CHAPTERS[0].subtitle}</p><h2 id="chapter-title">${CHAPTERS[0].name}</h2></div><span id="chapter-progress">0 / 4 通关</span></div>
         <div id="level-map" class="level-map" role="group" aria-label="本章关卡"></div>
         <div id="level-detail" class="level-detail"></div>
@@ -159,6 +176,7 @@ function renderJourney(): void {
   const focusedLevel = focused?.dataset.level;
   const focusedAction = focused?.closest('#level-detail') ? focused.id : undefined;
   const chapter = CHAPTERS[selectedChapter];
+  element('#menu').dataset.land = String(selectedChapter);
   element('#chapter-title').textContent = chapter.name; element('#chapter-subtitle').textContent = chapter.subtitle;
   const levels = LEVELS.filter((level: Level): boolean => level.chapter === selectedChapter);
   element('#chapter-progress').textContent = `${levels.filter((level: Level): boolean => (save.journey[level.id]?.stars ?? 0) > 0).length} / 4 通关`;
@@ -215,7 +233,7 @@ function renderLevelDetail(): void {
     <div class="level-launch">
       <span>${record?.attempts ? `本关最佳 ${record.score} 分 · ${record.stars} 星` : '从这一刀，开始新的修行'}</span>
       <button id="start-level" class="start-button" ${unlocked ? '' : 'disabled'}>
-        ${icon(unlocked ? 'blade' : 'lock')}<span>${unlocked ? record?.stars ? '再战此关' : '开始修行' : '待解锁'}</span>${icon('arrow')}
+        ${icon(unlocked ? 'blade' : 'lock')}<span>${unlocked ? record?.stars ? '再战此关' : '开始修行' : `先过「${previous.name}」`}</span>${icon('arrow')}
       </button>
       <button id="level-info" class="level-info icon-button" aria-label="关卡详情">${icon('help')}</button>
     </div>`;
@@ -351,9 +369,13 @@ function showLevelResult(result: GameResult, unlocked: Achievement[], newBlades:
     <p class="result-unlocks">${reward}</p>
     <div class="level-result-actions">
       <button class="secondary-action" id="return">${icon('route')}修行路线</button>
+      ${nextAvailable ? `<button class="secondary-action" id="retry-level">${icon('retry')}再试此关</button>` : ''}
       <button class="primary-action" id="level-next">${icon(nextAvailable ? 'arrow' : 'retry')}${nextAvailable ? '下一关' : '再试此关'}</button>
     </div>`);
   element('#return').addEventListener('click', backToMenu);
+  document.querySelector('#retry-level')?.addEventListener('click', (): void => {
+    selectedLevel = level; selectedChapter = level.chapter; activeLevel = level; startGame();
+  });
   element('#level-next').addEventListener('click', (): void => {
     selectedLevel = nextAvailable ? next : level; selectedChapter = selectedLevel.chapter; activeLevel = selectedLevel; startGame();
   });
@@ -576,6 +598,7 @@ async function showResult(result: GameResult): Promise<void> {
     newBlades = BLADES.filter((blade): boolean => !owned.includes(blade.id) && bladeProgress(blade, latest).unlocked).map((blade): string => blade.name);
   });
   if (completedRound !== roundRevision) return;
+  newSeals = unlocked.map((item): string => item.id);
   if (result.levelId) { showLevelResult(result, unlocked, newBlades, saved); return; }
   const record = save.records[result.mode];
   openDialog('result', `${dialogHeader(isBest ? '新纪录，漂亮！' : '今日这一刀。')}<p class="dialog-description">${result.reason}${saved ? '' : ' · 保存失败，战绩暂存于当前会话'}</p><div class="result-score"><strong>${result.score}</strong><span>${MODES[result.mode].name} · 本局得分</span></div><div class="result-stats"><div><strong>${result.sliced}</strong><span>切开水果</span></div><div><strong>${result.combo}</strong><span>最高连斩</span></div><div><strong>${record.score}</strong><span>历史最佳</span></div></div><button class="primary-action" id="again">${icon('retry')}再来一局</button><button class="plain-action" id="return">返回道场</button>`);
@@ -596,15 +619,26 @@ async function showResult(result: GameResult): Promise<void> {
 
 /** 打开刀刃收藏并复用原子存档，旧标签页也能读取最新成就解锁。 */
 async function showArmory(): Promise<void> {
-  const request = ++viewRevision; await persist((): void => {});
+  const request = ++viewRevision;
+  let preview = save;
+  try { preview = await previewSave(save); }
+  catch (error) { console.warn('[armory] Unable to refresh unlocks', error); }
   if (request !== viewRevision) return;
-  openDialog('armory', `${dialogHeader('选一把，趁手的刀')}<p class="dialog-description">让每一次修行，留下一道自己的光。</p><div id="armory-content"></div>`);
+  openDialog('armory', `${dialogHeader('刀刃收藏')}<div id="armory-content"></div>`);
+  if (preview === save && !storageWarning) {
+    const warning = element('#dialog .storage-warning');
+    warning.hidden = false; warning.textContent = '读取失败，当前显示本次会话进度。';
+  }
   // Safari 触屏点击按钮不会自动聚焦，明确保存收藏入口作为返回位置。
   lastFocus = element('#armory');
-  mountArmory(element('#armory-content'), save, async (blade: BladeId): Promise<boolean> => persist((latest: SaveData): void => {
-    const choice = BLADES.find((item): boolean => item.id === blade)!;
-    if (bladeProgress(choice, latest).unlocked) latest.settings.blade = blade;
-  }));
+  mountArmory(element('#armory-content'), preview, async (blade: BladeId): Promise<boolean> => {
+    const saved = await persist((latest: SaveData): void => {
+      const choice = BLADES.find((item): boolean => item.id === blade)!;
+      if (bladeProgress(choice, latest).unlocked) latest.settings.blade = blade;
+    });
+    Object.assign(preview, save);
+    return saved;
+  });
 }
 
 /** 展示可持久化的美术版本、音效、粒子与振动设置。 */
@@ -702,13 +736,13 @@ async function showAchievements(): Promise<void> {
   await persist((): void => {});
   if (request !== viewRevision) return;
   const items = achievements(save); const completed = items.filter((item): boolean => item.value >= item.target).length;
-  openDialog('achievements', `${dialogHeader('每一刀，皆是修行')}<p class="dialog-description">已达成 ${completed} / ${items.length} 项成就 · 完成对局后记录进度</p><div class="achievement-list">${items.map(achievementRow).join('')}</div>`);
+  openDialog('achievements', `${dialogHeader('修行印谱')}<p class="dialog-description">已达成 ${completed} / ${items.length} 项成就 · 完成对局后记录进度</p><div class="achievement-list">${items.map(achievementRow).join('')}</div>`);
 }
 
 /** 输出具有原生进度语义的成就行，解锁状态不只依赖颜色。 */
 function achievementRow(item: Achievement): string {
   const complete = item.value >= item.target; const value = Math.min(item.value, item.target);
-  return `<div class="achievement-row ${complete ? 'is-complete' : ''}"><span class="achievement-icon">${icon(complete ? 'check' : 'trophy')}</span><div><strong>${item.name}</strong><small>${item.description}</small><progress max="${item.target}" value="${value}" aria-label="${item.name}进度"></progress></div><span>${complete ? '已达成' : `${value} / ${item.target}`}</span></div>`;
+  return `<div class="achievement-row ${complete ? 'is-complete' : ''}"><span class="achievement-icon"><b aria-hidden="true">${item.name.slice(0, 2)}</b></span><div><strong>${item.name}</strong><small>${item.description}</small><progress max="${item.target}" value="${value}" aria-label="${item.name}进度"></progress></div><span>${complete && newSeals.includes(item.id) ? '<b>新印</b> ' : ''}${complete ? '已达成' : `${value} / ${item.target}`}</span></div>`;
 }
 
 /** 说明真实计分与各模式的结束条件。 */

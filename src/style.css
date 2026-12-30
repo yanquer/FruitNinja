@@ -319,26 +319,6 @@ dialog:is([data-kind="settings"], [data-kind="records"], [data-kind="achievement
   color: var(--muted);
 }
 /* 收藏使用侧边刀刃列表与大幅刀光实景预览，选中、装备和未解锁分别表达。 */
-dialog[data-kind="armory"] { width: min(760px, calc(100% - 32px)); }
-.armory-layout { display: grid; grid-template-columns: minmax(0, 1fr) 180px; gap: 28px; }
-.blade-showcase { min-width: 0; }
-#blade-preview { display: block; width: 100%; height: auto; background: #10271f; border-radius: 8px; }
-.blade-caption h3 { margin: 18px 0 6px; font-family: Dojo, serif; font-weight: 400; font-size: 34px; }
-.blade-caption p { color: var(--muted); font-size: 12px; margin: 0; line-height: 1.8; }
-.blade-goal { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; margin: 20px 0; font-size: 11px; color: var(--muted); }
-.blade-goal progress { flex-basis: 100%; width: 100%; }
-#blade-progress-value { font-variant-numeric: tabular-nums; }
-#equip-status { min-height: 36px; margin-top: 12px; }
-.blade-list { display: flex; flex-direction: column; gap: 10px; }
-.blade-option { position: relative; display: flex; align-items: center; gap: 8px; padding: 14px 8px; min-height: 76px; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
-.blade-option input { width: 1px; height: 1px; opacity: 0; position: absolute; }
-.blade-option canvas { width: 80px; height: 32px; }
-.blade-option strong { display: block; font-size: 15px; font-weight: 500; }
-.blade-option small { display: block; font-size: 11px; color: var(--muted); margin-top: 7px; }
-.blade-option:hover { background: #2c4f40; }
-.blade-option:has(input:checked) { border-color: var(--accent); background: #d5e5ac0c; }
-.blade-option:has(input:focus-visible) { outline: 3px solid var(--accent); outline-offset: 3px; }
-.blade-option:has(input:disabled) { cursor: wait; opacity: .6; }
 .result-comparison { margin: 8px 0 0; color: var(--accent); font-size: 12px; text-align: center; }
 .blade-reward { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 12px; margin-bottom: 16px; border-block: 1px solid var(--line); background: #d5e5ac0c; color: var(--accent); text-align: left; font-size: 13px; }
 .blade-reward span { flex: 1; }
@@ -586,17 +566,6 @@ dialog[data-kind="result"] #return { grid-area: return; margin: 0; min-height: 4
   .equipment-button > svg { margin-left: 0; }
   .record-chase { font-size: 10px; max-width: 180px; }
   .record-chase progress { margin-top: 5px; }
-  .armory-layout { grid-template-columns: minmax(0, 1fr) 150px; gap: 20px; }
-  .blade-showcase { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1fr); column-gap: 16px; align-content: start; }
-  #blade-preview { grid-column: 1; grid-row: 1 / 4; height: 100%; min-height: 140px; object-fit: contain; }
-  .blade-caption, .blade-goal, #equip-blade { grid-column: 2; }
-  #equip-status { grid-column: 1 / -1; margin-top: 10px; min-height: 0; }
-  .blade-caption h3 { font-size: 26px; margin-top: 10px; }
-  .blade-goal { margin: 10px 0; gap: 6px; }
-  .blade-option { min-height: 54px; padding: 8px; }
-  .blade-option canvas { width: 60px; height: 24px; }
-  .blade-option small { margin-top: 3px; }
-  .blade-list { gap: 8px; }
   dialog[data-kind="result"] .dialog-description { margin-bottom: 8px; }
   dialog[data-kind="result"] .result-unlocks { margin: 0 0 8px; }
   dialog[data-kind="result"] .result-score { padding-bottom: 12px; }
@@ -665,18 +634,6 @@ dialog[data-kind="result"] #return { grid-area: return; margin: 0; min-height: 4
   dialog[data-kind="result"] .result-unlocks { margin-bottom: 6px; font-size: 11px; }
   dialog[data-kind="result"] .blade-reward { padding: 6px 10px; margin-bottom: 8px; }
   dialog[data-kind="result"] .primary-action { padding: 12px; min-height: 44px; }
-  dialog[data-kind="armory"] { padding: 12px 20px; }
-  dialog[data-kind="armory"] > #dialog-content > .dialog-description { display: none; }
-  .armory-layout { grid-template-columns: minmax(0, 1fr) 110px; gap: 14px; margin-top: 8px; }
-  .blade-showcase { column-gap: 12px; }
-  .blade-caption h3 { margin-top: 0; }
-  .blade-caption p { font-size: 11px; }
-  .blade-list { gap: 6px; }
-  .blade-option { min-height: 44px; padding: 6px; gap: 4px; }
-  .blade-option canvas { width: 40px; height: 24px; }
-  .blade-option strong { font-size: 13px; }
-  .blade-option small { font-size: 10px; }
-  #equip-blade { min-height: 44px; padding: 8px; font-size: 13px; letter-spacing: 0; }
   h1 span:last-child { padding-left: 16px; }
   .mode-content strong { font-size: 14px; }
   /* 极短横屏的暂停分数改为一行，保证底部操作无需滚动即可触达。 */
@@ -1001,3 +958,137 @@ dialog[data-kind="level-result"] .result-unlocks { display: flex; flex-wrap: wra
 .record-table caption { text-align: left; color: var(--ink); font-size: 12px; padding: 12px 0; }
 .record-table th small { display: block; margin-top: 5px; font-size: 10px; color: var(--muted); font-weight: 400; }
 .journey-record-table { margin-top: 20px; }
+
+/* 山路和刀架共用项目的竹林远景，场景层随菜单退出，不覆盖对局。 */
+.dojo, #dialog {
+  --forest: url('/assets/advanced/landscape.webp') center 38% / cover;
+  --wood: repeating-linear-gradient(3deg, transparent 0 4px,#dfaa6f0a 5px 6px,transparent 7px 11px),
+    linear-gradient(100deg,#251610,#59321e 24%,#301912 58%,#4e301e 90%,#281911);
+}
+.menu, .level-ready, #dialog:is([data-kind="level-result"],[data-kind="result"],[data-kind="pause"]) {
+  background: linear-gradient(90deg,#061c1b8c,transparent 65%),linear-gradient(#061818c9,#122e283d 36%,#081d1cbb 69%,#071817fa),var(--forest),#102622;
+  text-shadow: 0 2px 4px #071616;
+}
+.menu[data-land="1"] { --forest: linear-gradient(165deg,#b9702640,#46230640),url('/assets/advanced/landscape.webp') center 55% / cover; }
+.menu[data-land="2"] { --forest: linear-gradient(#25255566,#04092577),url('/assets/advanced/landscape.webp') center top / cover; }
+.chapter-navigation {
+  position: relative; justify-content: space-between; align-items: center;
+  border: none; gap: 2%;
+}
+.chapter-navigation .ridge {
+  position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; color: var(--chapter-accent);
+}
+.chapter-navigation button {
+  position: relative; justify-content: center; align-items: center; gap: .65vw; padding: 0 1vw;
+  background: var(--wood); border: 1px solid #b8905d; border-radius: 5px 14px;
+  box-shadow: inset 0 0 0 3px #170d0977,0 5px 7px #09100dbb;
+}
+.chapter-navigation button[aria-pressed="true"] {
+  background: linear-gradient(#234842,#102822); box-shadow: inset 0 0 0 3px #13211e,0 0 14px #ffdf8a55;
+}
+.chapter-navigation button[aria-pressed="true"]::after {
+  content: ''; position: absolute; bottom: -5px; width: 9px; height: 9px; background: var(--chapter-accent); transform: rotate(45deg);
+}
+.chapter-navigation button span { font: 400 clamp(17px,2vw,29px) Dojo,serif; }
+.chapter-navigation svg { width: clamp(18px,2.4vw,35px); height: auto; color: #f6d092; }
+.level-node[aria-pressed="true"] .node-orbit { box-shadow: 0 0 0 3px #0c241f,0 0 22px #ffd398ab; }
+.level-node strong { color: var(--ink); text-shadow: 0 1px 4px #000,0 1px 8px #000; }
+.route-link { stroke: #f7dc9c; opacity: .9; stroke-width: 2; }
+.level-detail { border-color: #e9c48555; }
+#armory { background: var(--wood); border-color: #dab77c99; }
+.start-button:not(:disabled),.primary-action:not(:disabled) {
+  background: linear-gradient(#eef5c5,#bad68b); border-radius: 24px 6px;
+  box-shadow: inset 0 0 0 2px #ebf2c2,inset 0 0 0 3px #819559,0 3px 0 #54683d;
+}
+.start-button:hover:not(:disabled),.primary-action:hover:not(:disabled) { filter: brightness(1.08); }
+#start-level:disabled > svg:last-child { display:none; }
+#start-level:disabled span { font-size:clamp(11px,1.5vw,16px); letter-spacing:0; }
+#start-level:disabled { opacity: 1; background: #25342f; color: #e9d7b1; }
+.level-result-actions:has(#retry-level) { grid-template-columns: 1fr 1fr 1.1fr; }
+#retry-level { border-color: #edce87; color: #ffe0a2; }
+.level-result-review > p { color: #ffe19e; font-weight: 600; font-size: clamp(12px,1.4vw,16px); }
+.level-result-score > strong { text-shadow: 0 0 30px #e2ce6c66; }
+#dialog[data-kind="achievements"] { width: min(780px,96vw); background: linear-gradient(#102722f2,#102722cc),var(--forest),#102622; }
+#dialog[data-kind="achievements"] .dialog-header { background: #102722; }
+.achievement-list { grid-template-columns: repeat(2,minmax(0,1fr)); column-gap: 3vw; }
+.achievement-icon { border: 3px double #c6b99580; border-radius: 5px; transform: rotate(-6deg); font: 15px Dojo,serif; white-space: nowrap; }
+.achievement-row.is-complete .achievement-icon { background: #993528; border-color: #ffd7ac; color: #fff0cf; }
+.achievement-row > span:last-child b { display: block; color: #ffc481; }
+@media (max-width: 690px) {
+  .achievement-list { grid-template-columns: 1fr; }
+  .chapter-navigation button { padding-inline: 1.6vw; }
+  .level-result-actions { gap: 6px; }
+  .level-result-actions button { padding-inline: 4px; gap: 4px; font-size: 13px; }
+}
+
+/* 刀架在左，右侧为独立试刀区。保持焦点和触摸区域与真实对象一致。 */
+#dialog[data-kind="armory"] {
+  width: 100%; height: 100dvh; max-width: none; max-height: none; margin: 0; border: 0; border-radius: 0;
+  padding: max(6px,env(safe-area-inset-top)) max(5vw,env(safe-area-inset-right)) max(3vh,env(safe-area-inset-bottom)) max(5vw,env(safe-area-inset-left));
+  background: linear-gradient(0deg,#120c0a 0%,#563527 5%,#190f0e 6%,transparent 6.5%),
+    radial-gradient(circle at 58% 12%,#fffbe8 0 4vmin,#c5e7ff66 4.2vmin,transparent 14vmin),
+    linear-gradient(180deg,#10203466,#091d28aa),url('/assets/advanced/landscape.webp') center 72% / cover,#102622;
+}
+#dialog[data-kind="armory"] .dialog-header { flex-direction: row-reverse; justify-content: flex-end; gap: 16px; margin: 0; }
+#dialog[data-kind="armory"] h2 { font: 400 clamp(22px,7vmin,54px) Dojo,serif; }
+#dialog[data-kind="armory"] #dialog-content { height: 100%; display: grid; grid-template-rows: auto 1fr; }
+#armory-content { align-self: center; }
+.armory-layout { display: grid; grid-template-columns: 46% 48%; justify-content: space-between; align-items: center; }
+.blade-list {
+  padding: 2vmin 0;
+  background: repeating-linear-gradient(90deg,transparent 0 13%,#130a0866 13.2%,#d89e6b1c 13.5%,transparent 13.8%),
+    linear-gradient(#180c0877,#100809ad),var(--wood);
+  border: clamp(6px,1.8vmin,18px) ridge #754b33; border-radius: 9% 9% 3% 3%;
+  box-shadow: 0 7px 0 #1a0e0b,0 14px 15px #080606bb,inset 0 0 28px #120908;
+}
+.blade-option {
+  position: relative; display: flex; align-items: center; cursor: pointer;
+  height: clamp(46px,17vmin,136px); min-height: 44px; padding-inline: 2%;
+}
+.blade-option::after {
+  content:''; position:absolute; left:-5%; bottom:0; width:110%; height:8%;
+  background:var(--wood); border-block:1px solid #a16d46; box-shadow:0 4px 5px #0009;
+}
+.blade-option input { position:absolute; inset:0; margin:0; width:100%; height:100%; opacity:0; cursor:pointer; }
+.blade-option > span::after {
+  content: ""; position: absolute; left:40%; bottom:10%; width:3%; height:26%;
+  border-radius:50% 50% 0 0; background:linear-gradient(90deg,#130d0b,#915638 27%,#3d2218 50%,#170b0b);
+  box-shadow:17vw 0 0 #27150d; pointer-events:none;
+}
+.blade-option > span {
+  width: 25%; padding: .7vmin 0; text-align:center; border:1px solid #b7854d; border-radius:5px;
+  background:var(--wood); box-shadow:inset 0 0 0 2px #21140c;
+}
+.blade-option strong { display:block; font:400 clamp(15px,4.8vmin,36px) Dojo,serif; }
+.blade-option small { font-size:clamp(10px,2.6vmin,14px); color:#f4dba5; display:block; }
+.blade-option svg { width:74%; height:auto; filter:drop-shadow(0 4px 2px #060609); pointer-events:none; }
+.blade-option:has(:checked) svg,.blade-option:hover svg { filter:drop-shadow(0 0 5px var(--metal)); }
+.blade-option:has(:checked) > span { background:#193139; border-color:var(--metal); box-shadow:0 0 9px var(--metal); }
+.blade-option:has(:checked)::before { content:'➤'; color:#ffe09c; position:absolute; left:-6%; font-size:2vw; }
+.blade-option:has(:focus-visible) { outline: 3px solid var(--accent); }
+.blade-option:has(:disabled) { opacity:.65; }
+.blade-showcase { text-align:center; text-shadow:0 2px 5px #000; }
+.blade-caption h3::before { content:attr(data-state); font: 12px sans-serif; color:var(--ink); margin-right:8px; vertical-align:middle; }
+.blade-caption h3 { font:400 clamp(22px,8vmin,68px) Dojo,serif; margin:0; color:var(--metal); }
+.blade-caption p { margin:0; font-size:clamp(11px,3vmin,18px); }
+#trial { padding:0; background:transparent; position:relative; display:grid; place-items:center; touch-action:none; width:100%; user-select:none; }
+#trial:active { transform:none; }
+#blade-preview { display:block; width:min(100%,80vmin); height:auto; pointer-events:none; }
+#trial-tip { position:absolute; bottom:0; right:0; font-size:clamp(11px,2.8vmin,16px); padding:4px 8px; background:#081b19cf; color:var(--ink); border-radius:8px; pointer-events:none; }
+.blade-goal { display:flex; flex-wrap:wrap; justify-content:space-between; gap:4px; font-size:clamp(11px,2.7vmin,15px); margin:2vmin auto; width:90%; }
+.blade-goal progress { flex-basis:100%; width:100%; }
+#equip-blade { margin:0 auto; min-height:44px; width:75%; padding:8px; }
+#equip-blade:disabled { background:#142a27eb; border:1px solid #c5d6b587; opacity:1; color:#e6d7bc; }
+#equip-status { margin:5px 0 0; font-size:clamp(10px,2.6vmin,13px); color:var(--ink); }
+@media (max-height:365px) {
+  #blade-preview { width:min(100%,64vmin); }
+  .blade-goal { margin:4px auto; }
+  #equip-blade { font-size:13px; }
+  .blade-caption h3 { font-size:22px; }
+}
+@media (max-height:300px) {
+  #dialog[data-kind="armory"] { padding-block:env(safe-area-inset-top) env(safe-area-inset-bottom); }
+  #blade-preview { width:min(100%,55vmin); }
+  #equip-status { margin:2px 0; }
+  .blade-option > span { padding:0; }
+}

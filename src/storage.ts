@@ -124,7 +124,7 @@ function readTransactionSave(raw: string | null, base: SaveData, legacySettings?
 }
 
 /** 在浏览器读写事务内读取并更新完整存档，跨标签页由数据库保证原子性。 */
-function transactSave(change: (raw: string | null, legacySettings?: (keyof Settings)[]) => MigrationSave): Promise<SaveData> {
+function transactSave(change: (raw: string | null, legacySettings?: (keyof Settings)[]) => MigrationSave, mode: IDBTransactionMode = 'readwrite'): Promise<SaveData> {
   return new Promise((resolve, reject): void => {
     let settled = false; let database: IDBDatabase | undefined; let transaction: IDBTransaction | undefined; let failureCause: unknown;
     /** 只在结果确定后释放连接，避免超时后仍提交造成重试重复累计。 */
@@ -142,7 +142,7 @@ function transactSave(change: (raw: string | null, legacySettings?: (keyof Setti
     try { request = indexedDB.open('fruit-dojo', 1); }
     catch (error) { finish(error); return; }
     request.onupgradeneeded = (): void => {
-      if (settled) { request.transaction?.abort(); return; }
+      if (settled || mode === 'readonly') { request.transaction?.abort(); return; }
       request.result.createObjectStore('saves');
     };
     request.onerror = (): void => finish(request.error);
@@ -152,7 +152,7 @@ function transactSave(change: (raw: string | null, legacySettings?: (keyof Setti
       if (settled) { database.close(); return; }
       database.onversionchange = (): void => database?.close();
       try {
-        const active = database.transaction('saves', 'readwrite'); transaction = active;
+        const active = database.transaction('saves', mode); transaction = active;
         let latest: SaveData;
         active.oncomplete = (): void => finish(undefined, latest);
         active.onabort = (): void => finish(failureCause ?? active.error ?? new Error('Save transaction aborted'));
@@ -165,7 +165,9 @@ function transactSave(change: (raw: string | null, legacySettings?: (keyof Setti
             const legacySettings = Array.isArray(marker.result) ? settingKeys.filter((key): boolean => marker.result.includes(key)) : undefined;
             if (read.result !== undefined && typeof read.result !== 'string') throw new Error('Unexpected IndexedDB save type');
             const updated = change(read.result ?? null, legacySettings);
-            latest = updated.save; records.put(JSON.stringify(latest), KEY);
+            latest = updated.save;
+            if (mode === 'readonly') return;
+            records.put(JSON.stringify(latest), KEY);
             if (updated.legacySettings) records.put(updated.legacySettings, MIGRATION_KEY);
             else if (legacySettings) records.delete(MIGRATION_KEY);
           } catch (error: unknown) { failureCause = error; active.abort(); }
@@ -228,4 +230,15 @@ export function updateSave(current: SaveData, change: (latest: SaveData) => void
   });
   saveQueue = operation.then((): void => {}, (): void => {});
   return operation;
+}
+
+/** 收藏页只读跨页解锁进度，合并本会话待存变化，不在试刀时提交或迁移存档。 */
+export async function previewSave(current: SaveData): Promise<SaveData> {
+  await saveQueue;
+  const pending = pendingSaves.get(current);
+  return transactSave((raw, marker): MigrationSave => {
+    const data = readTransactionSave(raw, cloneSave(pending?.base ?? current), marker);
+    if (pending) mergePending(data.save, pending.base, pending.changed, pending.settings);
+    return data;
+  }, 'readonly');
 }
