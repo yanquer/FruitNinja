@@ -489,7 +489,6 @@ export class GameEngine {
   private render(): void {
     const ctx = this.ctx; ctx.drawImage(this.backdrop, 0, 0, this.width, this.height);
     if (this.session.phase === 'menu') { this.drawMenu(); return; }
-    if (this.waveCue) this.drawWaveCue(this.waveCue);
     for (const half of this.halves) this.drawFruit(half, true, half.side, Math.min(1, half.life * 2));
     // 前后波可能相交，危险物置顶但不改变碰撞使用的原数组顺序。
     for (const fruit of this.fruits) if (!fruit.delay && fruit.kind !== 'bomb') this.drawFruit(fruit);
@@ -498,6 +497,8 @@ export class GameEngine {
       ctx.ellipse(particle.x, particle.y, particle.radius, particle.radius * 0.7, particle.vx * 0.01, 0, Math.PI * 2); ctx.fill();
     }
     ctx.globalAlpha = 1;
+    // 预告不能被前一波遮住，仍在场的炸弹始终优先。
+    if (this.waveCue) this.drawWaveCue(this.waveCue);
     for (const fruit of this.fruits) if (fruit.kind === 'bomb') this.drawFruit(fruit);
     if (this.comboPulse && !this.reducedMotion) {
       ctx.strokeStyle = `rgba(214,235,163,${this.comboPulse * 1.3})`; ctx.lineWidth = 3;
@@ -521,6 +522,7 @@ export class GameEngine {
   private drawWaveCue(cue: WaveCue): void {
     const ctx = this.ctx;
     ctx.save(); ctx.textAlign = 'center'; ctx.font = '600 12px sans-serif';
+    ctx.strokeStyle = '#102622'; ctx.lineWidth = 3; ctx.lineJoin = 'round';
     const radius = this.waveRadius;
     const group = cue.formation === 'split' ? 2 : cue.count;
     ctx.fillStyle = '#cce4ab';
@@ -533,6 +535,7 @@ export class GameEngine {
         if (cue.formation === 'split') text = first.delay ? '后出 ↑' : '先出 ↑';
         if (cue.formation === 'fan') text = first.rise < cue.flights[2].rise ? '中间高' : '两侧高';
         if (cue.formation === 'line' && first.rise !== cue.flights[group - 1].rise) text = first.delay ? '斜排 ↗' : '斜排 ↘';
+        ctx.strokeText(text, (x + last) / 2, this.height - 38);
         ctx.fillText(text, (x + last) / 2, this.height - 38);
       }
       if (cue.power && index === cue.powerSlot) {
@@ -545,6 +548,7 @@ export class GameEngine {
     }
     if (cue.bomb && this.session.effects.frenzy <= 0) {
       const x = this.waveBombX(cue);
+      ctx.strokeText('炸弹 ↑', x, this.height - 38);
       ctx.fillStyle = '#ffa487'; ctx.fillText('炸弹 ↑', x, this.height - 38);
       ctx.fillRect(x - 24, this.height - 28, 48, 3);
     }
