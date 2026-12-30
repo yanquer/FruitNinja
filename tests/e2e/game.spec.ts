@@ -1122,3 +1122,26 @@ test('达成双目标后按实际分差追星，触雷后明确二星上限和�
   });
   await expect(page.locator('.level-result-review')).toContainText('分数已达三星线，本局因触雷获得二星');
 });
+
+test('已结算关卡可主动结束准备，旧倒计时不穿透后续暂停', async ({ page }): Promise<void> => {
+  await page.clock.install();
+  await page.goto('/');
+  await page.locator('#start-level').click();
+  await expect(page.locator('#ready-skip')).toBeHidden();
+  await page.clock.fastForward(3100);
+  await page.evaluate(async (): Promise<void> => {
+    const { game } = await import(document.querySelector<HTMLScriptElement>('script[src*="/src/main.ts"]')!.src);
+    game.session.tick(24);
+  });
+  await page.locator('#level-next').click();
+  await expect(page.locator('#ready-skip')).toBeInViewport();
+  await page.locator('#ready-skip').click();
+  await expect(page.locator('#level-ready')).toBeHidden();
+  await expect(page.locator('#game')).toBeFocused();
+  await page.locator('#pause').click();
+  await page.clock.fastForward(4000);
+  await expect(page.locator('#resume')).toBeVisible();
+  await page.locator('#resume').click();
+  await expect(page.locator('#resume-countdown')).toBeVisible();
+  await expect(page.locator('#ready-skip')).toBeHidden();
+});

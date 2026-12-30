@@ -761,6 +761,10 @@ dialog[data-kind="result"] #return { grid-area: return; margin: 0; min-height: 4
   position: absolute; inset: 0; z-index: 3; background: #102622ed; display: flex;
   align-items: center; justify-content: center; gap: clamp(24px, 6vw, 96px); pointer-events: none;
 }
+#ready-skip {
+  position: absolute; top: max(10px, env(safe-area-inset-top)); left: max(16px, env(safe-area-inset-left));
+  pointer-events: auto; color: var(--accent); border: 1px solid var(--line);
+}
 #first-cut { text-align: center; color: var(--ink); font-size: clamp(14px, 2vw, 19px); }
 #cut-example { display: block; width: min(44vw, 420px); margin: 0 auto 12px; }
 .ready-brief { display: flex; flex-direction: column; align-items: center; text-align: center; }

@@ -93,6 +93,7 @@ app.innerHTML = `
       <div id="power-status" class="power-status" aria-label="生效中的道具"></div>
     </section>
     <div id="level-ready" class="level-ready" role="status" hidden>
+      <button type="button" id="ready-skip" class="text-button" hidden>立即出刀${icon('play')}</button>
       <div id="first-cut">
         <canvas id="cut-example" width="560" height="260" aria-hidden="true"></canvas>
         <span class="desktop-hint">按住鼠标左键，划过水果</span><span class="touch-hint">用手指划过水果</span>
@@ -272,6 +273,7 @@ function cancelLevelReady(): void {
 /** 关卡开场先展示目标并冻结计时，三秒后才接受切割输入。 */
 function beginLevelReady(level: Level): void {
   game.pause();
+  element('#ready-skip').hidden = !save.journey[level.id]?.attempts;
   const first = level === LEVELS[0];
   element('#first-cut').hidden = !first;
   if (first) {
@@ -286,10 +288,19 @@ function beginLevelReady(level: Level): void {
   /** 使用真实时钟倒数，应用失焦时由中断处理返回暂停界面。 */
   const step = (): void => {
     const remaining = Math.ceil((deadline - performance.now()) / 1000);
-    if (remaining <= 0) { cancelLevelReady(); game.resume(); game.audio.tick(); return; }
+    if (remaining <= 0) { finishLevelReady(); return; }
     element('#ready-number').textContent = String(remaining); readyTimer = window.setTimeout(step, 100);
   };
   readyTimer = window.setTimeout(step, 100);
+}
+
+/** 自动倒数和主动跳过共用同一出口，暂停或切后台后不接受迟到点击。 */
+function finishLevelReady(): void {
+  if (!readyTimer || game.session.phase !== 'paused') return;
+  if (portrait.matches || document.hidden) { interruptResume(); return; }
+  cancelLevelReady();
+  canvas.focus({ preventScroll: true });
+  game.resume(); game.audio.tick();
 }
 
 /** 以实际未达目标解释结果，并给出可执行的下一刀建议。 */
@@ -360,6 +371,7 @@ function bindEvents(): void {
   document.querySelectorAll<HTMLButtonElement>('button[data-chapter]').forEach((button: HTMLButtonElement): void => {
     button.addEventListener('click', (): void => { viewRevision++; selectedChapter = Number(button.dataset.chapter); selectedLevel = LEVELS.find((level: Level): boolean => level.chapter === selectedChapter && levelUnlocked(level, save.journey) && !save.journey[level.id]?.stars) ?? LEVELS[selectedChapter * 4]; renderJourney(); });
   });
+  element('#ready-skip').addEventListener('click', finishLevelReady);
   element('#pause').addEventListener('click', (): void => { game.pause(); showPause(); });
   element('#settings').addEventListener('click', showSettings);
   element('#records').addEventListener('click', showRecords);
@@ -398,6 +410,7 @@ function bindEvents(): void {
   });
   document.addEventListener('keydown', (event: KeyboardEvent): void => {
     if (event.repeat || (event.code !== 'Space' && event.code !== 'Escape')) return;
+    if (event.code === 'Space' && event.target === element('#ready-skip')) return;
     if (readyTimer || resumeTimer) { event.preventDefault(); showPause(); return; }
     if (game.session.phase === 'playing' && !dialog.open) { event.preventDefault(); game.pause(); showPause(); }
     else if (game.session.phase === 'paused' && modalKind === 'pause' && event.code === 'Space' && event.target === dialog) { event.preventDefault(); closeDialog(); }
