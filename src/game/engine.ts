@@ -337,7 +337,7 @@ export class GameEngine {
       this.fruits.push({ id: this.nextId++, kind: FRUITS[(cue.index + index) % FRUITS.length], x, y: this.height + radius * 1.6,
         delay, vx: drift * this.width,
         vy: -Math.sqrt(2 * gravity * this.height * rise),
-        radius, rotation: offset * 0.18, spin: offset * 0.5, power: index === 0 ? cue.power : undefined });
+        radius, rotation: offset * 0.18, spin: offset * 0.5, power: index === cue.powerSlot ? cue.power : undefined });
     }
     if (cue.bomb && this.session.effects.frenzy <= 0 && this.fruits.length < 20) {
       this.fruits.push({ id: this.nextId++, kind: 'bomb', x: this.width * (cue.index % 2 ? 0.88 : 0.12), y: this.height + radius * 1.6,
@@ -506,7 +506,13 @@ export class GameEngine {
         if (cue.formation === 'line' && first.rise !== cue.flights[group - 1].rise) text = first.delay ? '斜排 ↗' : '斜排 ↘';
         ctx.fillText(text, (x + last) / 2, this.height - 38);
       }
-      ctx.fillRect(x - radius * 0.45, this.height - 28, radius * 0.9, 3);
+      if (cue.power && index === cue.powerSlot) {
+        const power = POWER_UPS[cue.power];
+        ctx.save(); ctx.fillStyle = power.color;
+        ctx.fillRect(x - 16, this.height - 33, 32, 17);
+        ctx.fillStyle = '#102622'; ctx.fillText(power.name, x, this.height - 20);
+        ctx.restore();
+      } else ctx.fillRect(x - radius * 0.45, this.height - 28, radius * 0.9, 3);
     }
     if (cue.bomb && this.session.effects.frenzy <= 0) {
       const x = this.width * (cue.index % 2 ? 0.88 : 0.12);

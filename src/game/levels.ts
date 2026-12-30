@@ -22,7 +22,7 @@ export const LEVELS: readonly Level[] = [
   { id: 'bamboo-4', chapter: 0, name: '竹庭试炼', lesson: '会出刀，也会收刀', hint: '红色预警标记炸弹的出场位置。绕开它，触雷 3 次本关结束。', seconds: 32, fruit: 26, combo: 3, stars: [430, 600], formations: ['line', 'split', 'fan'], interval: 2.2, bombs: true, powers: [] },
   { id: 'valley-1', chapter: 1, name: '借风而起', lesson: '在弧顶出刀', hint: '等扇形展开，沿两边低、中间高的弧线一刀划过。', seconds: 32, fruit: 30, combo: 4, stars: [500, 660], formations: ['fan', 'line'], interval: 2.1, bombs: true, powers: [] },
   { id: 'valley-2', chapter: 1, name: '霜落一瞬', lesson: '先切缓速果', hint: '切开标有“缓速”的水果，让果阵慢下来，再寻找连斩。', seconds: 34, fruit: 32, combo: 4, stars: [540, 750], formations: ['fan', 'split', 'line'], interval: 2, bombs: true, powers: ['freeze'] },
-  { id: 'valley-3', chapter: 1, name: '金色时机', lesson: '双倍时，多连斩', hint: '双倍持续 6 秒。先触发金环水果，再把后续果阵连成一刀。', seconds: 36, fruit: 34, combo: 4, stars: [700, 960], formations: ['line', 'fan', 'split'], interval: 1.95, bombs: true, powers: ['double'] },
+  { id: 'valley-3', chapter: 1, name: '金色时机', lesson: '双倍时，多连斩', hint: '双倍持续 6 秒。看底部金色预告，从双倍果这端起刀。', seconds: 36, fruit: 34, combo: 4, stars: [700, 960], formations: ['line', 'fan', 'split'], interval: 1.95, bombs: true, powers: ['double'] },
   { id: 'valley-4', chapter: 1, name: '溪谷试炼', lesson: '慢下来，切得更多', hint: '缓速与双倍轮流出现。先判断炸弹位置，再利用道具创造连斩。', seconds: 38, fruit: 38, combo: 5, stars: [800, 1100], formations: ['split', 'fan', 'line'], interval: 1.9, bombs: true, powers: ['freeze', 'double'] },
   { id: 'moon-1', chapter: 2, name: '骤雨初至', lesson: '接住密集果阵', hint: '狂热开启后不再抛出新炸弹。场上已有的炸弹仍需避开。', seconds: 36, fruit: 42, combo: 5, stars: [750, 1020], formations: ['fan', 'line', 'split'], interval: 1.8, bombs: true, powers: ['frenzy'] },
   { id: 'moon-2', chapter: 2, name: '月下回旋', lesson: '判断，再衔接', hint: '两簇分刀切，遇到斜排或弧形，顺着果阵连切五枚。', seconds: 40, fruit: 46, combo: 5, stars: [900, 1250], formations: ['split', 'fan', 'split', 'line'], interval: 1.75, bombs: true, powers: ['freeze', 'double'] },
@@ -59,7 +59,7 @@ export function levelGoal(level: Level): string {
 
 /** 固定每波的阵型、果数、道具和炸弹侧，重试时保持可学习的顺序。 */
 export function levelWave(level: Level, wave: number): {
-  formation: Formation; count: number; bomb: boolean; power?: PowerUp; flights: Flight[];
+  formation: Formation; count: number; bomb: boolean; power?: PowerUp; powerSlot?: number; flights: Flight[];
 } {
   const position = wave % level.formations.length;
   const formation = level.formations[position];
@@ -71,8 +71,11 @@ export function levelWave(level: Level, wave: number): {
     if (kind === formation) occurrence += cycle + Number(index < position);
   });
   const flights = Array.from({ length: count }, (_, slot) => levelFlight(level, formation, occurrence, slot, count));
-  return { formation, count, flights, bomb: level.bombs && wave >= 2 && wave % 3 === 2,
-    power: level.powers.length && wave % 3 === 1 ? level.powers[Math.floor(wave / 3) % level.powers.length] : undefined };
+  const pickup = Math.floor(wave / 3);
+  const power = level.powers.length && wave % 3 === 1 ? level.powers[pickup % level.powers.length] : undefined;
+  // 每轮道具序列换边，双倍果在混合关中也能从任一侧出现。
+  const powerSlot = power ? (Math.floor(pickup / level.powers.length) % 2 ? count - 1 : 0) : undefined;
+  return { formation, count, flights, bomb: level.bombs && wave >= 2 && wave % 3 === 2, power, powerSlot };
 }
 
 /** 各槽位相对首果的出场秒数、上升高度（屏高比）与水平速度（屏宽比/秒）。 */

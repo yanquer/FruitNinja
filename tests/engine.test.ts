@@ -172,6 +172,16 @@ describe('引擎真实时间', (): void => {
     expect(engine.waveStatus).toBe(`第 ${waves} 波`);
     expect(probe.waveIndex).toBe(waves);
   });
+  it.each([[1, 0], [4, 4]])('金色时机第 %i 号波次从预告侧起刀能让整排享受双倍', (wave, slot): void => {
+    engine.start('arcade', LEVELS[6]); probe.waveIndex = wave; probe.spawn();
+    for (let i = 0; i < 100; i++) probe.update(1 / 60);
+    expect(probe.fruits.findIndex(item => item.power === 'double')).toBe(slot);
+    const targets = slot ? [...probe.fruits].reverse() : probe.fruits.slice();
+    probe.strokes.set(1, { point: targets[0], count: 0, lastHit: probe.clock });
+    targets.forEach((point, index) => probe.cut(targets[index - 1] ?? point, point, 1));
+    probe.endStroke(1);
+    expect(engine.session.score).toBe(150);
+  });
   it('真实切割特殊果触发双倍，特殊果自身计分只发生一次', (): void => {
     engine.start('arcade'); probe.fruits = [{ ...fruit(1, 100), power: 'double' }];
     probe.strokes.set(1, { point: { x: 50, y: 200 }, count: 0, lastHit: 0 });
