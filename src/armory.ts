@@ -89,34 +89,9 @@ export function mountArmory(root: HTMLElement, save: SaveData, equip: (blade: Bl
   refresh();
 }
 
-/** 独立的刀身、缠柄、刀镡和穗饰，颜色来自对局刀光。 */
+/** 四把刀共用透明图集，错层裁切保留刀穗并避开相邻刀镡。 */
 function sword(blade: Blade): string {
-  const engraving = {
-    bamboo: 'M177 27q7-6 14-4q-6 5-14 4M191 23q8 0 12 4q-7 1-12-4',
-    frost: 'M187 21a5 5 0 1 0 8 4a5 5 0 0 1-8-4',
-    sunset: 'M167 30q12-2 17-6l-1 3q12-1 22-6q-7 7-38 9',
-    blossom: 'M190 25q-7-6 0-6q5 1 2 5q7-5 7 1q0 4-6 2q4 7-2 6q-4 0-1-6q-7 5-7-1q0-4 7-1',
-  };
-  return `<svg viewBox="0 0 320 64" aria-hidden="true">
-    <defs>
-      <linearGradient id="steel-${blade.id}" x2="0" y2="1">
-        <stop stop-color="#132029"/><stop offset=".35" stop-color="${blade.color}"/>
-        <stop offset=".68" stop-color="${blade.core}"/><stop offset="1" stop-color="${blade.color}"/>
-      </linearGradient>
-    </defs>
-    <path d="M5 24 Q93 33 228 15 L229 29 Q52 48 5 24Z" stroke="${blade.core}" fill="url(#steel-${blade.id})"/>
-    <path d="M28 29 Q104 35 225 20" stroke="#15313c" opacity=".55" fill="none"/>
-    <path d="${engraving[blade.id]}" fill="#452914" stroke="${blade.core}" stroke-width=".7"/>
-    <g transform="rotate(-6 228 22)" stroke="#f5ca86">
-      <rect x="228" y="15" width="81" height="14" rx="5" fill="#271a18"/>
-      <path stroke="${blade.color}" stroke-width="5" stroke-dasharray="5 5" d="M238 22h63"/>
-      <path stroke="#0d1213" stroke-width="3" d="M240 16l8 12 8-12 8 12 8-12 8 12 8-12 8 12 8-12" fill="none"/>
-      <rect x="222" y="9" width="8" height="26" rx="4" fill="#ae702c" stroke-width="2"/>
-      <path d="M217 15v14M233 15v14M304 15v14M307 24q9 7 0 13v7"/>
-      <circle cx="307" cy="42" r="3" fill="${blade.color}"/>
-      <path d="M307 45l-5 14h9z" fill="${blade.color}"/>
-    </g>
-  </svg>`;
+  return `<i aria-hidden="true" class="weapon weapon-${blade.id}"></i>`;
 }
 
 /** 仅绘制收藏页画布，手势结束保留结果，下一次按下重新试刀。 */
@@ -151,7 +126,7 @@ function bindTrial(root: HTMLElement, blade: () => Blade, art: ArtStyle): () => 
   /** 清除换刀或取消手势时未完成的输入。 */
   const reset = (): void => {
     pointer = undefined; cutAngle = undefined; dragged = false; paint();
-    tip.textContent = '划过西瓜 · 点按演示';
+    tip.textContent = '划过西瓜\n点按演示';
   };
   /** 按实际显示尺寸转换坐标，避开等比留白。 */
   const point = (event: PointerEvent): Point => {
@@ -168,7 +143,7 @@ function bindTrial(root: HTMLElement, blade: () => Blade, art: ArtStyle): () => 
     if (cutAngle === undefined && segmentHitsCircle(previous, next, center, radius * .88)) {
       cutAngle = Math.atan2(next.y - previous.y, next.x - previous.x) + Math.PI / 2;
       paint(); ctx.strokeStyle = blade().color; ctx.lineWidth = 5; ctx.stroke(trail);
-      tip.textContent = `${blade().name} · 切中，再试一刀`;
+      tip.textContent = `${blade().name}切中\n再试一刀`;
     }
     drawBladeSegment(ctx, previous, next, blade(), 1, 2);
     trail.lineTo(next.x, next.y); previous = next;
@@ -183,7 +158,7 @@ function bindTrial(root: HTMLElement, blade: () => Blade, art: ArtStyle): () => 
   button.addEventListener('pointerup', (event: PointerEvent): void => {
     if (pointer !== event.pointerId) return;
     move(event); pointer = undefined;
-    if (dragged && cutAngle === undefined) tip.textContent = '划空 · 试着穿过瓜心';
+    if (dragged && cutAngle === undefined) tip.textContent = '划空\n穿过瓜心';
   });
   button.addEventListener('lostpointercapture', (event: PointerEvent): void => {
     if (pointer === event.pointerId) reset();
@@ -196,7 +171,7 @@ function bindTrial(root: HTMLElement, blade: () => Blade, art: ArtStyle): () => 
       drawBladeSegment(ctx, { x: 56 + i * 16, y: 214 - i * 6 },
         { x: 72 + i * 16, y: 208 - i * 6 }, choice, .2 + .8 * i / 27, 2);
     }
-    tip.textContent = `${blade().name} · 点按演示，再试一刀`;
+    tip.textContent = `${blade().name}演示\n再试一刀`;
   });
   return reset;
 }

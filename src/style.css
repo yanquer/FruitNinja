@@ -151,14 +151,12 @@ progress::-moz-progress-bar { background: var(--accent); }
 .dojo:has(.resume-countdown:not([hidden])) .game-tip { visibility: hidden; }
 .achievement-list { display: grid; }
 .achievement-row { display: flex; align-items: center; gap: 12px; padding: 6px 0 12px; border-top: 1px solid var(--line); }
-.achievement-icon { display: grid; place-items: center; width: 38px; height: 38px; border: 1px solid var(--line); border-radius: 50%; flex-shrink: 0; color: var(--muted); }
-.achievement-row.is-complete .achievement-icon { background: var(--accent); color: #19352e; border-color: transparent; }
 .achievement-row > div { flex: 1; min-width: 0; }
 .achievement-row strong { font-size: 14px; font-weight: 600; }
 .achievement-row small { display: block; margin: 0 0 8px; color: var(--muted); font-size: 11px; }
 .achievement-row progress { display: block; width: 100%; }
-.achievement-row > span:last-child { min-width: 58px; text-align: right; color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
-.achievement-row.is-complete > span:last-child { color: var(--accent); }
+.achievement-row > span:last-child:not(.visually-hidden) { min-width: 58px; text-align: right; color: var(--muted); font-size: .75rem; font-variant-numeric: tabular-nums; }
+
 .result-unlocks { color: var(--accent); font-size: 12px; line-height: 1.8; text-align: center; margin: 0 0 18px; }
 dialog {
   background: #19352e;
@@ -978,12 +976,34 @@ dialog[data-kind="level-result"] .result-unlocks { display: flex; flex-wrap: wra
 #retry-level { border-color: #edce87; color: #ffe0a2; }
 .level-result-review > p { color: #ffe19e; font-weight: 600; font-size: clamp(12px,1.4vw,16px); }
 .level-result-score > strong { text-shadow: 0 0 30px #e2ce6c66; }
-#dialog[data-kind="achievements"] { width: min(780px,96vw); background: linear-gradient(#102722f2,#102722cc),var(--forest),#102622; }
-#dialog[data-kind="achievements"] .dialog-header { background: #102722; }
-.achievement-list { grid-template-columns: repeat(auto-fit,minmax(min(100%,19rem),1fr)); column-gap: 3vw; }
-.achievement-icon { border: 3px double #c6b99580; border-radius: 5px; transform: rotate(-6deg); font: 1.15rem Dojo,serif; width: 2.8em; height: 2.8em; white-space: nowrap; }
-.achievement-row.is-complete .achievement-icon { background: #993528; border-color: #ffd7ac; color: #fff0cf; }
-.achievement-row > span:last-child b { display: block; color: #ffc481; }
+/* 印谱以纸本和朱砂印面区分收藏、未达成与未知进度。 */
+#dialog[data-kind="achievements"] {
+  --ink:#352113; --muted:#57452f; --line:#72471e42; --accent:#326450;
+  --paper:repeating-linear-gradient(5deg,#77521a06 0 1px,transparent 1px 4px),
+    linear-gradient(95deg,#ddc292,#fff1cc 27%,#f9e8c1 73%,#e9cea0);
+  width:min(864px,96vw); color:var(--ink); border:1px solid #aa7944; border-radius:7px;
+  background:var(--paper); box-shadow:inset 0 0 0 4px #97683b44,0 12px 70px #0008;
+}
+#dialog[data-kind="achievements"] .dialog-header { background:var(--paper); }
+#dialog[data-kind="achievements"] .storage-warning { color:#8b2717; }
+#dialog[data-kind="achievements"] .icon-button { color:var(--ink); background:transparent; border:1px solid var(--line); }
+#dialog[data-kind="achievements"] button:focus-visible { outline-color:#164f4c; outline-offset:1px; }
+.achievement-list { grid-template-columns:repeat(auto-fit,minmax(min(100%,21rem),1fr)); column-gap:3vw; }
+.achievement-icon {
+  display:grid; flex:none; place-items:center; width:3.13em; height:3.13em;
+  font:1.23rem/1 Dojo,serif; color:#78664c; border:4px double; border-radius:10% 6% 12% 7%;
+  transform:rotate(-5deg);
+}
+.achievement-icon b { display:block; text-align:center; width:2em; overflow-wrap:anywhere; font-weight:400; }
+.achievement-row:nth-child(even) .achievement-icon { transform:rotate(4deg); border-radius:18%; }
+.achievement-row:nth-child(3n) .achievement-icon { border-radius:50%; }
+.achievement-row.is-complete .achievement-icon {
+  color:#fff1cf; background:radial-gradient(ellipse at 70% 16%,#ce4125,#9e1e0f);
+  outline:1px solid #a22c1b; box-shadow:inset 0 0 0 2px #b4301b;
+}
+.achievement-row progress { background:#79583338; }
+.achievement-row .new-seal { color:#a02a12; font-weight:600; margin-inline-start:6px; font-size:.8rem; }
+#dialog .seal-trial { color:#17574c; }
 @media (max-width: 690px) {
   .achievement-list { grid-template-columns: 1fr; }
   .chapter-navigation button { padding-inline: 1.6vw; }
@@ -995,46 +1015,54 @@ dialog[data-kind="level-result"] .result-unlocks { display: flex; flex-wrap: wra
 #dialog[data-kind="armory"] {
   width: 100%; height: 100dvh; max-width: none; max-height: none; margin: 0; border: 0; border-radius: 0;
   padding: max(6px,env(safe-area-inset-top)) max(5vw,env(safe-area-inset-right)) max(3vh,env(safe-area-inset-bottom)) max(5vw,env(safe-area-inset-left));
-  background: linear-gradient(0deg,#120c0a 0%,#563527 5%,#190f0e 6%,transparent 6.5%),
-    radial-gradient(circle at 58% 12%,#fffbe8 0 4vmin,#c5e7ff66 4.2vmin,transparent 14vmin),
-    linear-gradient(180deg,#10203466,#091d28aa),url('/assets/advanced/landscape.webp') center 72% / cover,#102622;
+  background:radial-gradient(ellipse at 76% 72%,#0618229c,transparent 44%),
+    url('/assets/dojo/terrace.webp') center 30% / cover,#102622;
 }
 #dialog[data-kind="armory"] .dialog-header { flex-direction: row-reverse; justify-content: flex-end; gap: 16px; margin: 0; }
 #dialog[data-kind="armory"] h2 { font: 400 clamp(22px,7vmin,54px) Dojo,serif; }
 #dialog[data-kind="armory"] #dialog-content { height: 100%; display: grid; grid-template-rows: auto 1fr; }
 #armory-content { align-self: center; }
-.armory-layout { display: grid; grid-template-columns: 46% 48%; justify-content: space-between; align-items: center; }
+.armory-layout { display: grid; grid-template-columns: 46% 46%; padding-left:4%; justify-content: space-between; align-items: center; }
+/* 木架四格中心对应原画高度的 25%、42%、58%、75%。 */
 .blade-list {
-  padding: 2vmin 0;
-  background: repeating-linear-gradient(90deg,transparent 0 13%,#130a0866 13.2%,#d89e6b1c 13.5%,transparent 13.8%),
-    linear-gradient(#180c0877,#100809ad),var(--wood);
-  border: clamp(6px,1.8vmin,18px) ridge #754b33; border-radius: 9% 9% 3% 3%;
-  box-shadow: 0 7px 0 #1a0e0b,0 14px 15px #080606bb,inset 0 0 28px #120908;
+  position:relative; isolation:isolate; padding-inline:4% 7%; margin-top:2vmin;
+  background:linear-gradient(90deg,#351e13,#180f0a,#382316) center / 90% 100% no-repeat;
+}
+.blade-list::before {
+  content:""; position:absolute; z-index:-1; inset:-25% -5%;
+  background:url('/assets/dojo/rack.webp') center/100% 100% no-repeat;
+  filter:drop-shadow(0 9px 6px #07090bcc); pointer-events:none;
 }
 .blade-option {
-  position: relative; display: flex; align-items: center; cursor: pointer;
-  height: clamp(46px,17vmin,136px); min-height: 44px; padding-inline: 2%;
-}
-.blade-option::after {
-  content:''; position:absolute; left:-5%; bottom:0; width:110%; height:8%;
-  background:var(--wood); border-block:1px solid #a16d46; box-shadow:0 4px 5px #0009;
+  position:relative; display:flex; align-items:center; gap:2%; cursor:pointer;
+  height:clamp(44px,13.9vmin,135px); min-height:44px;
 }
 .blade-option input { position:absolute; inset:0; margin:0; width:100%; height:100%; opacity:0; cursor:pointer; }
-.blade-option > span::after {
-  content: ""; position: absolute; left:40%; bottom:10%; width:3%; height:26%;
-  border-radius:50% 50% 0 0; background:linear-gradient(90deg,#130d0b,#915638 27%,#3d2218 50%,#170b0b);
-  box-shadow:17vw 0 0 #27150d; pointer-events:none;
-}
 .blade-option > span {
-  width: 25%; padding: .7vmin 0; text-align:center; border:1px solid #b7854d; border-radius:5px;
-  background:var(--wood); box-shadow:inset 0 0 0 2px #21140c;
+  width:24%; min-width:50px; padding:.55vmin 0; text-align:center;
+  border:1px solid #cea96b; border-radius:6px;
+  background:linear-gradient(#37231566,#110b07ad),var(--wood);
+  box-shadow:inset 0 0 0 2px #26180e,0 3px 4px #000a;
 }
 .blade-option strong { display:block; font:400 clamp(15px,4.8vmin,36px) Dojo,serif; }
 .blade-option small { font-size:clamp(10px,2.6vmin,14px); color:#f4dba5; display:block; }
-.blade-option svg { width:74%; height:auto; filter:drop-shadow(0 4px 2px #060609); pointer-events:none; }
-.blade-option:has(:checked) svg,.blade-option:hover svg { filter:drop-shadow(0 0 5px var(--metal)); }
+.weapon {
+  position:relative; flex:1; height:100%; pointer-events:none;
+  filter:drop-shadow(0 4px 2px #080401);
+}
+.weapon::before {
+  content:""; position:absolute; inset:0; margin:auto;
+  height:92%; max-width:100%; aspect-ratio:1536/290;
+  background:url('/assets/dojo/blades.webp') center var(--row)/100% 353.10345% no-repeat;
+  clip-path:polygon(0 var(--top,0%),86% var(--top,0%),86% 17%,100% 17%,100% 100%,86% 100%,86% var(--base,89%),0 var(--base,89%));
+}
+.weapon-bamboo { --row:0%; --base:80%; }
+.weapon-frost { --row:31.61%; }
+.weapon-sunset { --row:67.3%; }
+.weapon-blossom { --row:100%; --top:8%; --base:100%; }
+.blade-option:has(:checked) .weapon,.blade-option:hover .weapon { filter:drop-shadow(0 0 5px var(--metal)); }
 .blade-option:has(:checked) > span { background:#193139; border-color:var(--metal); box-shadow:0 0 9px var(--metal); }
-.blade-option:has(:checked)::before { content:'➤'; color:#ffe09c; position:absolute; left:-6%; font-size:2vw; }
+.blade-option:has(:checked)::before { content:'➤'; color:#ffe09c; position:absolute; left:-8%; font-size:2vw; }
 .blade-option:has(:focus-visible) { outline: 3px solid var(--accent); }
 .blade-option:has(:disabled) { opacity:.65; }
 .blade-showcase { text-align:center; text-shadow:0 2px 5px #000; }
@@ -1043,8 +1071,9 @@ dialog[data-kind="level-result"] .result-unlocks { display: flex; flex-wrap: wra
 .blade-caption p { margin:0; font-size:clamp(11px,3vmin,18px); }
 #trial { padding:0; background:transparent; position:relative; display:grid; place-items:center; touch-action:none; width:100%; user-select:none; }
 #trial:active { transform:none; }
+#trial:focus-visible { outline-offset:-3px; }
 #blade-preview { display:block; width:min(100%,80vmin); height:auto; pointer-events:none; }
-#trial-tip { position:absolute; bottom:0; right:0; font-size:clamp(11px,2.8vmin,16px); padding:4px 8px; background:#081b19cf; color:var(--ink); border-radius:8px; pointer-events:none; }
+#trial-tip { position:absolute; bottom:5%; right:0; max-width:31%; line-height:1.55; white-space:pre-line; font-size:clamp(11px,2.8vmin,16px); padding:4px 8px; background:#081b19cf; color:var(--ink); border-radius:8px; pointer-events:none; }
 .blade-goal { display:flex; flex-wrap:wrap; justify-content:space-between; gap:4px; font-size:clamp(11px,2.7vmin,15px); margin:2vmin auto; width:90%; }
 .blade-goal progress { flex-basis:100%; width:100%; }
 #equip-blade { margin:0 auto; min-height:44px; width:75%; padding:8px; }
@@ -1058,9 +1087,12 @@ dialog[data-kind="level-result"] .result-unlocks { display: flex; flex-wrap: wra
 }
 @media (max-height:300px) {
   #dialog[data-kind="armory"] { padding-block:env(safe-area-inset-top) env(safe-area-inset-bottom); }
+  .blade-list { margin-top:0; }
+  .blade-list::before { inset:-20% -5% -16%; }
   #blade-preview { width:min(100%,55vmin); }
   #equip-status { margin:2px 0; }
   .blade-option > span { padding:0; }
+  #trial-tip { font-size:10px; }
 }
 
 /* 手札直接并列规则和实物图例，印谱仅为有对应刀刃的成就提供试刀。 */
@@ -1103,7 +1135,7 @@ dialog[data-kind="level-result"] .result-unlocks { display: flex; flex-wrap: wra
 .record-ledger .journey-record-table { margin:0; }
 .seal-name { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; min-height:44px; }
 .seal-name strong { font-size:.9375rem; }
-.achievement-row small,.achievement-row > span:last-child { font-size:.75rem; }
+.achievement-row small { font-size:.75rem; }
 .seal-trial,.trial-reward {
   display:inline-flex; align-items:center; justify-content:center; gap:4px; min-height:44px;
   padding:0 5px; color:var(--metal,#ffdb94); background:transparent; font-size:.8rem;
@@ -1116,4 +1148,15 @@ dialog[data-kind="level-result"] .result-unlocks { display: flex; flex-wrap: wra
 @media (max-height:350px) {
   #dialog[data-kind="level-result"]:has(.trial-reward) .level-result-body { margin-block:2px; }
   #dialog[data-kind="level-result"]:has(.trial-reward) .result-unlocks { margin-bottom:4px; }
+}
+.cut-lesson { display:flex; margin:0 0 8px; align-items:center; gap:12px; background:linear-gradient(100deg,#061d1b99,transparent); }
+.cut-lesson canvas { width:65%; height:auto; }
+.cut-lesson figcaption { text-align:center; font-size:.8rem; color:#f1d7a2; }
+.cut-lesson strong { display:block; font:1.45rem Dojo,serif; color:var(--ink); }
+.power-guide .power-effect { width:26%; height:auto; flex:none; }
+.power-guide p:has(canvas) { gap:10px; padding-block:3px; }
+
+@media (max-width:700px) {
+  .armory-layout { padding-left:0; grid-template-columns:48% 48%; }
+  #trial-tip { padding:2px 4px; }
 }

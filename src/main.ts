@@ -4,7 +4,7 @@ import { registerSW } from 'virtual:pwa-register';
 import { GameEngine } from './game/engine';
 import { MODES, POWER_UPS, type Mode, type PowerUp } from './game/rules';
 import { achievements, type Achievement } from './game/achievements';
-import { BLADES, bladeProgress, type BladeId } from './game/blades';
+import { BLADES, bladeProgress, drawBladeSegment, type BladeId } from './game/blades';
 import { mountArmory, paintBladePreview } from './armory';
 import type { Session, GameResult } from './game/session';
 import { defaultSave, previewSave, hasPendingLegacy, updateSave, type ArtStyle, type SaveData } from './storage';
@@ -771,7 +771,14 @@ function achievementRow(item: Achievement): string {
   const unknown = storageWarning && !value;
   const blade = BLADES.find(blade => blade.achievement === item.id);
   const trial = blade ? `<button class="seal-trial" data-blade="${blade.name}" style="--metal:${blade.color}">${icon('blade')}${blade.name} · 试刀</button>` : '';
-  return `<div class="achievement-row ${complete ? 'is-complete' : ''}"><span class="achievement-icon"><b aria-hidden="true">${item.name.slice(0, 2)}</b></span><div><div class="seal-name"><strong>${item.name}</strong>${trial}</div><small>${item.description}</small>${unknown ? '' : `<progress max="${item.target}" value="${value}" aria-label="${item.name}进度"></progress>`}</div><span>${complete && newSeals.includes(item.id) ? '<b>新印</b> ' : ''}${complete ? '已达成' : unknown ? '待确认' : `${value} / ${item.target}`}</span></div>`;
+  const badge = complete && newSeals.includes(item.id) ? '<b class="new-seal">新印</b>' : '';
+  const gauge = complete || unknown ? '' : `<progress max="${item.target}" value="${value}" aria-label="${item.name}进度"></progress>`;
+  return `<div class="achievement-row ${complete ? 'is-complete' : ''}">
+    <span class="achievement-icon" aria-hidden="true"><b>${item.name}</b></span>
+    <div><div class="seal-name"><strong>${item.name}${badge}</strong>${trial}</div>
+      <small>${item.description}</small>${gauge}</div>
+    ${complete ? '<span class="visually-hidden">已达成</span>' : `<span>${unknown ? '待确认' : `${value} / ${item.target}`}</span>`}
+  </div>`;
 }
 
 /** 说明真实计分与各模式的结束条件。 */
@@ -779,6 +786,7 @@ function showHelp(): void {
   const powers = (Object.keys(POWER_UPS) as PowerUp[]).map((key): string => {
     const power = POWER_UPS[key];
     return `<p class="power-${key}"><span class="power-sample" style="--ring:${power.color}" aria-hidden="true"><canvas width="128" height="128"></canvas><b>${power.name}</b></span>
+      <canvas class="power-effect" data-effect="${key}" width="216" height="116" aria-hidden="true"></canvas>
       <span><strong>${power.name} · ${power.mark}</strong>${power.description}</span></p>`;
   }).join('');
   const journey = menuView === 'journey';
@@ -788,22 +796,65 @@ function showHelp(): void {
     <div class="field-guide">
       <section class="help-list">
         <h3>出刀与连斩</h3>
-        <p>按住鼠标左键或用手指划过水果，支持多指。每枚基础分 10 分，每枚只能切一次。</p>
-        <p>一刀连续切中至少 3 枚，每枚额外加 5 分。<strong>普通三连斩共 45 分。</strong></p>
+        <figure class="cut-lesson"><canvas width="500" height="142" aria-hidden="true"></canvas>
+          <figcaption>普通三连斩<strong>45 分</strong>30 + 15</figcaption></figure>
+        <p>按住鼠标左键或用手指划过，支持多指。每枚 10 分，只计一次。一刀连切至少 3 枚，每枚再加 5 分。</p>
         ${journey ? journeyRules : freeRules}
       </section>
       <section class="power-guide">
         <h3>彩环特殊果 · 街机与部分修行关卡</h3>
         ${powers}
-        <p>认准彩环和果下标签，切开即生效。不同效果可并存，同类刷新时长。缓速不延长计时，狂热不会移除已经飞出的炸弹。</p>
+        <p>切开彩环果即生效。不同道具可并存，同类刷新时长。缓速不延长计时，狂热不会移除已经飞出的炸弹。</p>
       </section>
       <section class="other-rules">${journey ? freeRules : journeyRules}</section>
     </div>
     <p class="storage-note">局内点暂停或按 Esc、空格暂停。切换应用时自动暂停。</p>`);
+  drawLessons();
   // 三种效果用同一种水果示例，避免把果种误认成道具类型。
   const fruit = fruitSprite('apple', false, save.settings.art);
   dialog.querySelectorAll<HTMLCanvasElement>('.power-sample canvas').forEach(sample => {
     sample.getContext('2d')?.drawImage(fruit, 0, 0, sample.width, sample.height);
+  });
+}
+
+/** 复用当前水果和已装备的刀光。图解保持静止，文字单独提供规则与读屏信息。 */
+function drawLessons(): void {
+  const ctx = element<HTMLCanvasElement>('.cut-lesson canvas').getContext('2d');
+  const blade = BLADES.find(item => item.id === save.settings.blade) ?? BLADES[0];
+  if (ctx) {
+    const kinds: FruitKind[] = ['watermelon', 'orange', 'kiwi'];
+    kinds.forEach((kind, index): void => {
+      const sprite = fruitSprite(kind, true, save.settings.art);
+      for (const side of [-1, 1]) {
+        ctx.save(); ctx.translate(94 + index * 155, 85 - index * 15);
+        ctx.rotate(-.105 + side * .08); ctx.translate(0, side * 10);
+        ctx.beginPath(); ctx.rect(-70, 0, 140, 70 * side); ctx.clip();
+        ctx.drawImage(sprite, -58, -58, 116, 116); ctx.restore();
+      }
+    });
+    for (let i = 0; i < 48; i++) {
+      drawBladeSegment(ctx, { x:10 + 10*i, y:95 - i }, { x:20 + 10*i, y:94 - i }, blade, .2 + i/60, 1.8);
+    }
+  }
+  dialog.querySelectorAll<HTMLCanvasElement>('.power-effect').forEach(canvas => {
+    const art = canvas.getContext('2d'); if (!art) return;
+    const effect = canvas.dataset.effect as PowerUp;
+    // 用真实的完整果实示意减速轨迹及密集出果。
+    const fruit = (kind: FruitKind, x: number, y: number, size: number): void => {
+      art.drawImage(fruitSprite(kind, false, save.settings.art), x-size/2, y-size/2, size, size);
+    };
+    art.fillStyle = POWER_UPS[effect].color;
+    if (effect === 'freeze') {
+      for (let i = 0; i < 4; i++) {
+        art.globalAlpha = (i+1)/4;
+        fruit('orange', [34, 100, 144, 166][i], 82-i*11, 76);
+      }
+    } else if (effect === 'double') {
+      art.font = 'bold 39px sans-serif'; art.fillText('10 → 20', 26, 73);
+    } else {
+      fruit('plum', 37, 68, 75); fruit('kiwi', 78, 35, 70); fruit('orange', 120, 74, 91);
+      fruit('apple', 163, 32, 70); fruit('watermelon', 184, 76, 68);
+    }
   });
 }
 
