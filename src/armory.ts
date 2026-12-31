@@ -28,8 +28,8 @@ export function paintBladePreview(canvas: HTMLCanvasElement, blade: Blade, art: 
 }
 
 /** 创建收藏单选组与装备操作，允许预览未解锁刀刃并明确呈现获取条件。 */
-export function mountArmory(root: HTMLElement, save: SaveData, equip: (blade: BladeId) => Promise<boolean>): void {
-  let selected = BLADES.find((blade): boolean => blade.id === save.settings.blade) ?? BLADES[0];
+export function mountArmory(root: HTMLElement, save: SaveData, equip: (blade: BladeId) => Promise<boolean>, initial: BladeId = save.settings.blade): void {
+  let selected = BLADES.find((blade): boolean => blade.id === initial) ?? BLADES[0];
   root.innerHTML = `<div class="armory-layout">
     <div class="blade-list" role="radiogroup" aria-label="预览刀刃">
       ${BLADES.map((blade): string => `

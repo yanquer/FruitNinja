@@ -32,6 +32,7 @@ let menuView: 'journey' | 'free' = 'journey';
 let readyTimer = 0;
 let lastFocus: HTMLElement | null = null;
 let modalKind = '';
+let returnFromTrial: (() => void) | undefined;
 let viewRevision = 0;
 let roundRevision = 0;
 let roundBest = 0;
@@ -241,7 +242,9 @@ function renderLevelDetail(): void {
     openDialog('level-info', `
       ${dialogHeader(level.name)}
       <p class="dialog-description">${level.seconds} 秒 · ${level.bombs ? '触雷 3 次结束' : '无炸弹'} · 漏果不结束${unlocked ? '' : ` · 需先通过「${previous.name}」`}</p>
-      <p class="level-goal">${levelGoal(level)}</p><p class="dialog-description">${level.hint}</p>
+      <p class="level-goal">${levelGoal(level)}</p>
+      ${level.powers.length ? `<p class="level-powers">彩环特殊果 · ${level.powers.map(power => POWER_UPS[power].name).join('、')}</p>` : ''}
+      <p class="dialog-description">${level.hint}</p>
       <div class="star-requirements">
         <span>一星 · 完成目标</span><span>二星 · ${level.stars[0]} 分</span><span>三星 · ${level.stars[1]} 分且无触雷</span>
       </div>`);
@@ -341,7 +344,7 @@ function showLevelResult(result: GameResult, unlocked: Achievement[], newBlades:
   const title = stars ? graduated ? '十二关，出师。' : '这一程，过关。' : '再试一次，找准节奏。';
   const rewards = [
     unlocked.length ? `<span>${icon('trophy')}成就达成 · ${unlocked.map((item): string => item.name).join('、')}</span>` : '',
-    newBlades.length ? `<span>${icon('blade')}新刀刃解锁 · ${newBlades.join('、')}</span>` : '',
+    newBlades.length ? `<button class="trial-reward">${icon('blade')}新刀刃解锁 · ${newBlades.join('、')} · 试刀 ${icon('arrow')}</button>` : '',
   ].join('');
   const fullStars = graduated && LEVELS.every((item): boolean => save.journey[item.id]?.stars === 3);
   const reward = rewards || (fullStars ? '全部关卡已通过，36 颗星已集齐！'
@@ -373,6 +376,8 @@ function showLevelResult(result: GameResult, unlocked: Achievement[], newBlades:
       <button class="primary-action" id="level-next">${icon(nextAvailable ? 'arrow' : 'retry')}${nextAvailable ? '下一关' : '再试此关'}</button>
     </div>`);
   element('#return').addEventListener('click', backToMenu);
+  const trialButton = dialog.querySelector<HTMLButtonElement>('.trial-reward');
+  if (trialButton) trialButton.addEventListener('click', (): void => { void showArmory(trialButton, newBlades[0]); });
   document.querySelector('#retry-level')?.addEventListener('click', (): void => {
     selectedLevel = level; selectedChapter = level.chapter; activeLevel = level; startGame();
   });
@@ -522,6 +527,9 @@ function openDialog(kind: string, content: string): void {
 /** 关闭浮层时恢复暂停游戏或原控制项焦点。 */
 function closeDialog(): void {
   viewRevision++;
+  if (modalKind === 'armory' && returnFromTrial) {
+    const restore = returnFromTrial; returnFromTrial = undefined; restore(); return;
+  }
   if (modalKind === 'result' || modalKind === 'level-result') { backToMenu(); return; }
   dialog.close(); modalKind = '';
   if (game.session.phase === 'paused') beginResume();
@@ -565,6 +573,9 @@ function syncStorageWarning(): void {
   const warning = element('#dialog .storage-warning');
   warning.textContent = storageWarning;
   warning.hidden = !storageWarning;
+  // 弹窗已持续显示同一警告，关闭时不再让短提示遮住菜单。
+  const notice = element('#toast');
+  if (notice.dataset.storage && storageWarning) notice.hidden = true;
 }
 
 /** 显示暂停界面，继续、重来与返回均有明确行为。 */
@@ -612,25 +623,36 @@ async function showResult(result: GameResult): Promise<void> {
   if (newBlades.length) {
     const reward = document.createElement('button'); reward.className = 'blade-reward';
     reward.innerHTML = `${icon('blade')}<span>新刀刃解锁 · ${newBlades.join('、')}<small>前往收藏，试试新刀光</small></span>${icon('arrow')}`;
-    reward.addEventListener('click', (): void => { backToMenu(); void showArmory(); });
+    reward.addEventListener('click', (): void => { void showArmory(reward, newBlades[0]); });
     element('#again').before(reward);
   }
 }
 
 /** 打开刀刃收藏并复用原子存档，旧标签页也能读取最新成就解锁。 */
-async function showArmory(): Promise<void> {
+async function showArmory(source?: HTMLElement, previewName?: string): Promise<void> {
   const request = ++viewRevision;
   let preview = save;
   try { preview = await previewSave(save); }
   catch (error) { console.warn('[armory] Unable to refresh unlocks', error); }
   if (request !== viewRevision) return;
+  // 从奖励试刀时保留原结算节点及事件，返回时不重复结算或重新读写记录。
+  if (source) {
+    const kind = modalKind; const scroll = dialog.scrollTop;
+    const content = element('#dialog-content');
+    const children = Array.from(content.childNodes);
+    returnFromTrial = (): void => {
+      modalKind = kind; dialog.dataset.kind = kind; content.replaceChildren(...children);
+      syncStorageWarning(); dialog.scrollTop = scroll; source.focus({ preventScroll: true });
+    };
+  }
   openDialog('armory', `${dialogHeader('刀刃收藏')}<div id="armory-content"></div>`);
   if (preview === save && !storageWarning) {
     const warning = element('#dialog .storage-warning');
     warning.hidden = false; warning.textContent = '读取失败，当前显示本次会话进度。';
   }
   // Safari 触屏点击按钮不会自动聚焦，明确保存收藏入口作为返回位置。
-  lastFocus = element('#armory');
+  if (!source) lastFocus = element('#armory');
+  const choice = BLADES.find(blade => blade.name === previewName);
   mountArmory(element('#armory-content'), preview, async (blade: BladeId): Promise<boolean> => {
     const saved = await persist((latest: SaveData): void => {
       const choice = BLADES.find((item): boolean => item.id === blade)!;
@@ -638,7 +660,8 @@ async function showArmory(): Promise<void> {
     });
     Object.assign(preview, save);
     return saved;
-  });
+  }, choice?.id);
+  if (source) dialog.querySelector<HTMLInputElement>('input[name="blade"]:checked')?.focus();
 }
 
 /** 展示可持久化的美术版本、音效、粒子与振动设置。 */
@@ -716,7 +739,7 @@ async function showRecords(): Promise<void> {
   openDialog('records', `
     ${dialogHeader('每一刀，都算数')}
     <p class="dialog-description">${description}</p>
-    <table class="record-table">
+    <div class="record-ledger"><table class="record-table">
       <caption>自由切果</caption>
       <thead><tr><th>模式 · ${Object.keys(MODES).length} 种</th><th>最高分</th><th>最高连斩</th><th>局数</th></tr></thead>
       <tbody>${(Object.keys(MODES) as Mode[]).map((mode: Mode): string => {
@@ -726,8 +749,8 @@ async function showRecords(): Promise<void> {
         return `<tr><th>${MODES[mode].name}</th>${values.map(value => `<td>${value}</td>`).join('')}</tr>`;
       }).join('')}</tbody>
     </table>
-    ${journey.length ? `<table class="record-table journey-record-table"><caption>修行关卡</caption><thead><tr><th>关卡 · ${journey.length} 关</th><th>最高星级</th><th>最高分</th><th>完成次数</th></tr></thead><tbody>${journeyRows}</tbody></table>` : ''}
-    <p class="storage-note">战绩不跨设备同步，请勿清除浏览器数据。</p>`);
+    ${journey.length ? `<table class="record-table journey-record-table"><caption>修行关卡</caption><thead><tr><th>关卡 · ${journey.length} 关</th><th>最高星级</th><th>最高分</th><th>挑战次数</th></tr></thead><tbody>${journeyRows}</tbody></table>` : ''}
+    </div><p class="storage-note">战绩不跨设备同步，请勿清除浏览器数据。</p>`);
 }
 
 /** 读取最新战绩并展示成就进度，异步结果不得覆盖用户后来打开的界面。 */
@@ -736,24 +759,52 @@ async function showAchievements(): Promise<void> {
   await persist((): void => {});
   if (request !== viewRevision) return;
   const items = achievements(save); const completed = items.filter((item): boolean => item.value >= item.target).length;
-  openDialog('achievements', `${dialogHeader('修行印谱')}<p class="dialog-description">已达成 ${completed} / ${items.length} 项成就 · 完成对局后记录进度</p><div class="achievement-list">${items.map(achievementRow).join('')}</div>`);
+  openDialog('achievements', `${dialogHeader('修行印谱')}<p class="dialog-description">${storageWarning ? '当前可确认' : '已达成'} ${completed} / ${items.length} 项成就 · 结算后记录进度，集印解锁对应刀刃</p><div class="achievement-list">${items.map(achievementRow).join('')}</div>`);
+  dialog.querySelectorAll<HTMLButtonElement>('.seal-trial').forEach(button => {
+    button.addEventListener('click', (): void => { void showArmory(button, button.dataset.blade); });
+  });
 }
 
 /** 输出具有原生进度语义的成就行，解锁状态不只依赖颜色。 */
 function achievementRow(item: Achievement): string {
   const complete = item.value >= item.target; const value = Math.min(item.value, item.target);
-  return `<div class="achievement-row ${complete ? 'is-complete' : ''}"><span class="achievement-icon"><b aria-hidden="true">${item.name.slice(0, 2)}</b></span><div><strong>${item.name}</strong><small>${item.description}</small><progress max="${item.target}" value="${value}" aria-label="${item.name}进度"></progress></div><span>${complete && newSeals.includes(item.id) ? '<b>新印</b> ' : ''}${complete ? '已达成' : `${value} / ${item.target}`}</span></div>`;
+  const unknown = storageWarning && !value;
+  const blade = BLADES.find(blade => blade.achievement === item.id);
+  const trial = blade ? `<button class="seal-trial" data-blade="${blade.name}" style="--metal:${blade.color}">${icon('blade')}${blade.name} · 试刀</button>` : '';
+  return `<div class="achievement-row ${complete ? 'is-complete' : ''}"><span class="achievement-icon"><b aria-hidden="true">${item.name.slice(0, 2)}</b></span><div><div class="seal-name"><strong>${item.name}</strong>${trial}</div><small>${item.description}</small>${unknown ? '' : `<progress max="${item.target}" value="${value}" aria-label="${item.name}进度"></progress>`}</div><span>${complete && newSeals.includes(item.id) ? '<b>新印</b> ' : ''}${complete ? '已达成' : unknown ? '待确认' : `${value} / ${item.target}`}</span></div>`;
 }
 
 /** 说明真实计分与各模式的结束条件。 */
 function showHelp(): void {
-  openDialog('help', `${dialogHeader('出鞘前，记住三件事')}<div class="help-list"><div>${icon('blade')}<p><strong>划过鲜果，十分到手</strong><span>电脑按住鼠标左键划动；手机和平板直接滑动，也支持多指操作。</span></p></div><div>${icon('trophy')}<p><strong>一刀三果，连斩加分</strong><span>短时间内连续切中至少 3 枚，每枚额外加 5 分。水果切开后不能重复得分。</span></p></div><div>${icon('leaf')}<p><strong>选择你的节奏</strong><span>经典：漏果三次或碰炸弹结束。街机：60 秒，炸弹扣 10 分。禅意：90 秒，无炸弹，不罚漏果。</span></p></div></div><p class="storage-note">游戏中可按 Esc 或空格暂停。切换应用时自动暂停。</p>`);
-  const journeyHelp = document.createElement('p'); journeyHelp.className = 'storage-note';
-  journeyHelp.textContent = '修行之路共三章十二关。完成水果与连斩目标并坚持到计时结束，即可获得一星、开放下一关。二星需要达到分数线，三星还需全程避弹。漏果不结束修行，触雷三次结束。';
-  element('.help-list').after(journeyHelp);
-  const powers = document.createElement('div'); powers.className = 'power-guide';
-  powers.innerHTML = `<h3>街机特殊果 · 切开即生效</h3>${(Object.keys(POWER_UPS) as PowerUp[]).map((power): string => `<p class="power-${power}"><b>${POWER_UPS[power].name}</b><span>${POWER_UPS[power].description}</span></p>`).join('')}<small>道具可同时生效，同类再次命中刷新时长。缓速不延长本局计时；狂热不会移除已经飞出的炸弹。</small>`;
-  element('.help-list').after(powers);
+  const powers = (Object.keys(POWER_UPS) as PowerUp[]).map((key): string => {
+    const power = POWER_UPS[key];
+    return `<p class="power-${key}"><span class="power-sample" style="--ring:${power.color}" aria-hidden="true"><canvas width="128" height="128"></canvas><b>${power.name}</b></span>
+      <span><strong>${power.name} · ${power.mark}</strong>${power.description}</span></p>`;
+  }).join('');
+  const journey = menuView === 'journey';
+  const journeyRules = '<h3>修行之路 · 三章十二关</h3><p>完成水果与连斩目标并坚持到计时结束，获一星并开放下一关。二星需达到二星分数线，三星还需达到三星分数线且全程避弹。漏果不结束，触雷扣 10 分，第三次触雷结束。</p>';
+  const freeRules = '<h3>自由切果</h3><p>经典：漏果三次或碰炸弹结束。<br>街机：60 秒，触雷扣 10 分。<br>禅意：90 秒，无炸弹，漏果不扣分。</p>';
+  openDialog('help', `${dialogHeader('道场手札')}
+    <div class="field-guide">
+      <section class="help-list">
+        <h3>出刀与连斩</h3>
+        <p>按住鼠标左键或用手指划过水果，支持多指。每枚基础分 10 分，每枚只能切一次。</p>
+        <p>一刀连续切中至少 3 枚，每枚额外加 5 分。<strong>普通三连斩共 45 分。</strong></p>
+        ${journey ? journeyRules : freeRules}
+      </section>
+      <section class="power-guide">
+        <h3>彩环特殊果 · 街机与部分修行关卡</h3>
+        ${powers}
+        <p>认准彩环和果下标签，切开即生效。不同效果可并存，同类刷新时长。缓速不延长计时，狂热不会移除已经飞出的炸弹。</p>
+      </section>
+      <section class="other-rules">${journey ? freeRules : journeyRules}</section>
+    </div>
+    <p class="storage-note">局内点暂停或按 Esc、空格暂停。切换应用时自动暂停。</p>`);
+  // 三种效果用同一种水果示例，避免把果种误认成道具类型。
+  const fruit = fruitSprite('apple', false, save.settings.art);
+  dialog.querySelectorAll<HTMLCanvasElement>('.power-sample canvas').forEach(sample => {
+    sample.getContext('2d')?.drawImage(fruit, 0, 0, sample.width, sample.height);
+  });
 }
 
 /** 优先调用浏览器安装提示，否则给出平台对应操作说明。 */
@@ -845,8 +896,8 @@ async function persist(change: (latest: SaveData) => void): Promise<boolean> {
     storageWarning = !saved ? '存档失败，进度可能不完整。更改暂存于本次会话。'
       : hasPendingLegacy(save) ? '本机存档已保存，旧战绩暂时无法读取。' : '';
     syncStorageWarning();
-    if (!saved) toast('当前浏览器无法保存记录，本次仍可正常游玩。');
-    else if (hasPendingLegacy(save)) toast('本机存档已保存。旧战绩暂时无法读取，恢复后会自动合并。');
+    if (!saved) toast('当前浏览器无法保存记录，本次仍可正常游玩。', true);
+    else if (hasPendingLegacy(save)) toast('本机存档已保存。旧战绩暂时无法读取，恢复后会自动合并。', true);
     updateSound(); updateBest();
     // 最后一笔保存合并其他标签页的偏好后再回显，避免覆盖仍在排队的操作。
     if (modalKind === 'settings' && pendingSaves === 1) {
@@ -861,8 +912,10 @@ async function persist(change: (latest: SaveData) => void): Promise<boolean> {
 }
 
 /** 显示短暂且可被读屏读取的反馈。 */
-function toast(message: string): void {
-  window.clearTimeout(toastTimer); const target = element('#toast'); target.textContent = message; target.hidden = false;
+function toast(message: string, storage = false): void {
+  window.clearTimeout(toastTimer); const target = element('#toast'); target.textContent = message;
+  target.dataset.storage = storage ? 'true' : '';
+  target.hidden = storage && dialog.open && Boolean(dialog.querySelector('.storage-warning:not([hidden])'));
   toastTimer = window.setTimeout((): void => { target.hidden = true; }, 4000);
 }
 
